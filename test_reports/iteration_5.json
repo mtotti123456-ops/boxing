@@ -1,0 +1,32 @@
+{
+  "summary": "Material-name spelling fix verified end-to-end. Backend: /api/materials returns the exact 14 corrected names in the expected order; all 9 boxes have exactly those 14 names in that order with no duplicates; totals unchanged (BOX4 12, BOX11 27, BOX12 44, BOX13 9, BOX14 12, BOX25 18, BOX29 360, BOX30 31, XOX54 396); specific values correct (BOX29 دفعه 24F=295; XOX54 دفعه 48F=350, كلوجر فيرتكال=15 note سكيوره, شناطه حديد=2; BOX11 كلوجر=10, مني كلوجر=1, شناطه حديد=1, بليت=13 note 'قديم 10 / جديد 3'). Search q=دفعه returns 36 rows (4 materials x 9 boxes), q=كلوجر returns the 3 klojer materials, old spellings return []. History has no old names. Direct DB scan of all collections (boxes, materials, history, login_events) found 0 docs containing نقه/كلايجر/فيبرتك/شطاط. After a backend restart the data is unchanged (14/14 tests pass again, DB scan clean, so the migration is idempotent). Frontend (390x844): manager login opens XOX54 with corrected names, دفعه 48F 350 in green (rgb 52,211,153), zeros shown as red 'خلص - 0', total 396; the manage screen shows 'المواد (14)' chips with corrected names. Technician login with login-box-box29 opens BOX29 directly with دفعه 24F 295, total 360. No old spellings in the frontend source.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_material_names_spelling.py",
+    "/app/backend/tests/test_boxes_readonly.py",
+    "/app/backend/tests/db_scan_names.py",
+    "/app/test_reports/pytest/pytest_results_iter5.xml",
+    "/app/test_reports/pytest/pytest_results_iter5_restart.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: startup_data() runs as a background asyncio task, so requests that arrive in the first few milliseconds after boot could see pre-migration names. This doesn't matter now that the data is migrated.",
+    "Minor: the NAME_FIXES substring replace would also rewrite any future user-added material containing these substrings (e.g. a new name with 'نقه'). This is acceptable given what the user asked for."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_material_names_spelling.py (new, read-only)",
+    "/app/backend/tests/db_scan_names.py (new, read-only DB scan helper)"
+  ],
+  "success_rate": {"backend": "100% (14/14, plus 14/14 after restart)", "frontend": "100%"},
+  "seed_data_creation": "None. Only read-only tests were run; no quantities were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_material_names_spelling.py is read-only and asserts the exact 14 material names, their order and the per-box totals. Run it with EXPO_PUBLIC_BACKEND_URL exported. pytest.ini adds xdist flags, so don't pass -p no:xdist. test_technician_box_login.py::test_tech_qty_roundtrip writes (and restores) a quantity and adds history rows.",
+  "rca_of_issue": ""
+}

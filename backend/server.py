@@ -27,10 +27,25 @@ MANAGER_PASSWORD = os.environ['MANAGER_PASSWORD']
 TECHNICIANS = [t.strip() for t in os.environ['TECHNICIANS'].split(',') if t.strip()]
 
 DEFAULT_MATERIALS = [
-    "سبليتر", "شريطي 8M", "شريطي 100M", "شريطي 150M", "نقه 12F", "نقه 24F",
-    "نقه 36F", "نقه 48F", "دفعه 24F", "مني كلايجر", "كلايجر", "كلايجر فيبرتك",
-    "هوك", "بليت", "شطاطة حديد",
+    "سبليتر", "شريطي 8M", "شريطي 100M", "شريطي 150M", "دفعه 12F", "دفعه 24F",
+    "دفعه 36F", "دفعه 48F", "مني كلوجر", "كلوجر", "كلوجر فيرتكال",
+    "هوك", "بليت", "شناطه حديد",
 ]
+
+# Spelling fixes for material names (applied to stored data on startup).
+NAME_FIXES = [
+    ("نقه", "دفعه"),
+    ("كلايجر", "كلوجر"),
+    ("فيبرتك", "فيرتكال"),
+    ("شطاطة", "شناطه"),
+    ("شطاطه", "شناطه"),
+]
+
+
+def fix_material_name(name: str) -> str:
+    for old, new in NAME_FIXES:
+        name = name.replace(old, new)
+    return name
 
 BOX_PALETTE = ["#F59E0B", "#38BDF8", "#34D399", "#F472B6", "#A78BFA", "#FB7185", "#4ADE80", "#FACC15", "#22D3EE"]
 BOX_ICONS = ["cube", "hardware-chip", "server", "layers", "grid", "archive", "file-tray-full", "desktop", "flash"]
@@ -38,39 +53,39 @@ BOX_ICONS = ["cube", "hardware-chip", "server", "layers", "grid", "archive", "fi
 # (name, code, {material: (qty, note)})
 SEED_BOXES: List[tuple[str, str, dict]] = [
     ("BOX4", "4", {
-        "شريطي 8M": (2, ""), "شريطي 150M": (1, ""), "مني كلايجر": (3, ""),
-        "كلايجر": (4, ""), "بليت": (2, "قديم 1 / جديد 1"),
+        "شريطي 8M": (2, ""), "شريطي 150M": (1, ""), "مني كلوجر": (3, ""),
+        "كلوجر": (4, ""), "بليت": (2, "قديم 1 / جديد 1"),
     }),
     ("BOX11", "11", {
-        "شريطي 8M": (2, ""), "مني كلايجر": (1, ""), "كلايجر": (10, ""),
-        "بليت": (13, "قديم 10 / جديد 3"), "شطاطة حديد": (1, ""),
+        "شريطي 8M": (2, ""), "مني كلوجر": (1, ""), "كلوجر": (10, ""),
+        "بليت": (13, "قديم 10 / جديد 3"), "شناطه حديد": (1, ""),
     }),
     ("BOX12", "12", {
-        "سبليتر": (3, ""), "مني كلايجر": (3, ""), "كلايجر فيبرتك": (1, ""),
+        "سبليتر": (3, ""), "مني كلوجر": (3, ""), "كلوجر فيرتكال": (1, ""),
         "هوك": (10, ""), "بليت": (27, "قديم 27"),
     }),
     ("BOX13", "13", {
-        "مني كلايجر": (2, ""), "كلايجر": (4, ""), "شطاطة حديد": (3, ""),
+        "مني كلوجر": (2, ""), "كلوجر": (4, ""), "شناطه حديد": (3, ""),
     }),
     ("BOX14", "14", {
-        "شريطي 8M": (2, ""), "شريطي 150M": (1, ""), "مني كلايجر": (3, ""),
-        "كلايجر": (4, ""), "بليت": (2, "قديم 1 / جديد 1"),
+        "شريطي 8M": (2, ""), "شريطي 150M": (1, ""), "مني كلوجر": (3, ""),
+        "كلوجر": (4, ""), "بليت": (2, "قديم 1 / جديد 1"),
     }),
     ("BOX25", "25", {
-        "شريطي 8M": (6, ""), "مني كلايجر": (1, ""), "كلايجر": (6, ""),
-        "كلايجر فيبرتك": (1, "سكيوره"), "هوك": (1, ""), "بليت": (3, "قديم 1 / جديد 2"),
+        "شريطي 8M": (6, ""), "مني كلوجر": (1, ""), "كلوجر": (6, ""),
+        "كلوجر فيرتكال": (1, "سكيوره"), "هوك": (1, ""), "بليت": (3, "قديم 1 / جديد 2"),
     }),
     ("BOX29", "29", {
-        "شريطي 8M": (52, ""), "نقه 24F": (295, ""), "كلايجر": (6, ""),
-        "كلايجر فيبرتك": (1, ""), "هوك": (2, ""), "بليت": (4, "جديد 4"),
+        "شريطي 8M": (52, ""), "دفعه 24F": (295, ""), "كلوجر": (6, ""),
+        "كلوجر فيرتكال": (1, ""), "هوك": (2, ""), "بليت": (4, "جديد 4"),
     }),
     ("BOX30", "30", {
-        "شريطي 8M": (1, ""), "كلايجر": (3, ""), "بليت": (27, ""),
+        "شريطي 8M": (1, ""), "كلوجر": (3, ""), "بليت": (27, ""),
     }),
     ("XOX54", "54", {
-        "سبليتر": (5, ""), "شريطي 8M": (2, ""), "شريطي 100M": (3, ""), "نقه 48F": (350, ""),
-        "مني كلايجر": (1, ""), "كلايجر": (11, ""), "كلايجر فيبرتك": (15, "سكيوره"),
-        "هوك": (4, ""), "بليت": (3, "قديم 1 / جديد 2"), "شطاطة حديد": (2, ""),
+        "سبليتر": (5, ""), "شريطي 8M": (2, ""), "شريطي 100M": (3, ""), "دفعه 48F": (350, ""),
+        "مني كلوجر": (1, ""), "كلوجر": (11, ""), "كلوجر فيرتكال": (15, "سكيوره"),
+        "هوك": (4, ""), "بليت": (3, "قديم 1 / جديد 2"), "شناطه حديد": (2, ""),
     }),
 ]
 
@@ -239,6 +254,60 @@ async def get_box_or_404(box_id: str) -> BoxDocument:
     if doc is None:
         raise HTTPException(status_code=404, detail="الصندوق غير موجود")
     return doc
+
+
+async def migrate_material_names() -> None:
+    """Idempotent spelling fix for stored material names (boxes, master list,
+    history). Rows that end up with the same name are merged (qty summed),
+    keeping the position of the first one."""
+    log = logging.getLogger(__name__)
+
+    # Boxes
+    async for raw in db.boxes.find({}):
+        doc = BoxDocument.from_mongo(raw)
+        merged: dict[str, MaterialQty] = {}
+        for m in doc.materials:
+            new_name = fix_material_name(m.name)
+            if new_name in merged:
+                target = merged[new_name]
+                target.qty += m.qty
+                if m.note and m.note not in target.note:
+                    target.note = f"{target.note} / {m.note}" if target.note else m.note
+            else:
+                merged[new_name] = MaterialQty(name=new_name, qty=m.qty, note=m.note)
+        new_list = list(merged.values())
+        if [m.model_dump() for m in new_list] != [m.model_dump() for m in doc.materials]:
+            await db.boxes.update_one(
+                {"_id": raw["_id"]},
+                {"$set": {"materials": [m.model_dump() for m in new_list]}},
+            )
+            log.info("migrate_material_names: fixed %s", doc.name)
+
+    # Master materials list
+    master = await db.materials.find().sort("created_at", ASCENDING).to_list(1000)
+    seen: set[str] = set()
+    for row in master:
+        new_name = fix_material_name(row["name"])
+        if new_name in seen:
+            await db.materials.delete_one({"_id": row["_id"]})
+            continue
+        seen.add(new_name)
+        if new_name != row["name"]:
+            # A later duplicate may already hold the new name; drop it so this
+            # row (earlier position) keeps it without hitting the unique index.
+            await db.materials.delete_many({"name": new_name, "_id": {"$ne": row["_id"]}})
+            await db.materials.update_one({"_id": row["_id"]}, {"$set": {"name": new_name}})
+
+    # History
+    for old_name in await db.history.distinct("material"):
+        new_name = fix_material_name(old_name)
+        if new_name != old_name:
+            await db.history.update_many({"material": old_name}, {"$set": {"material": new_name}})
+
+
+async def startup_data() -> None:
+    await migrate_material_names()
+    await seed_if_empty()
 
 
 async def seed_if_empty() -> None:
@@ -514,7 +583,7 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
-    app.state.seed_task = asyncio.create_task(seed_if_empty())
+    app.state.seed_task = asyncio.create_task(startup_data())
 
 
 @app.on_event("shutdown")
