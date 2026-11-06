@@ -1,0 +1,39 @@
+{
+  "summary": "Retested the mobile web preview at 375x667. All 7 requested flows passed. The technician PIN sheet fix works: pin-input and pin-submit-button can be tapped without force. Wrong code 99 shows pin-error. Code 11 opens BOX11 with 15 rows and total 27. Reopening BOX11 does not ask for the code again. BOX12 rejects 11 and accepts 12. Technicians get 0 edit buttons, and inc/dec on شريطي 8M works (2→3→2). Manager inc/dec works, decrementing a zero shows the toast 'الكمية صفر بالفعل', and the manual edit sheet saves (2→7, then restored to 2). Search groups شريطي 8M across 9 boxes with total 67 and shows the empty state for a no-match query. History shows user, role, action, material, delta, box and a date only (no hh:mm anywhere); the BOX11 and BOX4 chips filter correctly. In Manage, adding TESTBOX2 with code 66 works, and the new material مادة 2 shows in the chips and as 'خلص - 0' in both TESTBOX2 and BOX11. Toggling tech-check-0 and saving changes the box to 3 technicians, which persists after reload and through the API (علالي no longer sees TESTBOX2). Technicians opening /search, /history or /manage directly are redirected to /home. Logout works. Found 3 minor UI issues and no blockers. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/boxes, /api/materials", "issue": "There is no endpoint to delete a box or a material, so a box or material added by mistake cannot be removed from the app. Test data had to be removed directly in MongoDB."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "History box-filter chip strip", "issue": "On web the horizontal ScrollView uses contentContainerStyle flexDirection 'row-reverse' and starts at scrollX=0. As a result the strip opens on the END of the list (XOX54, BOX30, ...). The selected 'الكل' chip sits at x=837, off-screen at a 375px width, and so do BOX4 and BOX11. Reference: /app/frontend/app/history.tsx:106-111", "testID": "history-chip-الكل", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Box detail (manager)", "issues": ["With the extra edit button, the material name column is too narrow at 375px. Arabic names break mid-word: 'شريطي 8M' renders as 'شريط' / 'ي 8M', and 'شريطي 100M' wraps over 3 lines. Reference: /app/frontend/src/components/material-row.tsx:32,52. Fix: give the name container flex:1 with minWidth, shrink the buttons (40px) or allow a smaller font, and avoid character-level wrapping."]},
+      {"screen": "Sheets (edit qty, add box, add material)", "issues": ["ToastProvider renders the toast outside the RN Modal. When a sheet is open, toasts such as 'أدخل رقماً صحيحاً' appear behind the dim backdrop and are hard to read. Reference: /app/frontend/src/components/toast.tsx:61-69. Fix: show inline validation errors inside the sheet, or render the toast above the Modal."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json"],
+  "action_items": [
+    "History chips: open the strip at the RTL start. Options: drop row-reverse and rely on RTL direction, or reverse the array and call scrollToEnd({animated:false}) in onContentSizeChange. Make sure 'الكل' is visible at 375px (history.tsx:106-111).",
+    "MaterialRow: stop Arabic names breaking mid-word when the manager edit button is shown at 375px (material-row.tsx).",
+    "Show validation errors inside the sheets (for example under qty-edit-input) instead of the root toast, which is hidden behind the Modal backdrop.",
+    "Optional: add delete-box and delete-material endpoints plus UI so managers can remove mistakes."
+  ],
+  "critical_code_review_comments": [
+    "sheet.tsx: the fix is sound. ScrollView with flexGrow 0 / flexShrink 1 inside a maxHeight 85% card, and KeyboardAvoidingView from react-native-keyboard-controller on native only.",
+    "box/[id].tsx: codeCache is a module-level Map, so the box code is remembered until a full reload, including after logout and when a different technician logs in on the same device. It should be cleared on logout.",
+    "box/[id].tsx: saveEdit closes the sheet before the mutation succeeds. If the save fails, the error toast shows but the typed value is lost."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested directly (frontend-integrated flows all OK)", "frontend": "100% of requested flows functional; 3 minor UI issues"},
+  "seed_data_creation": "Created TESTBOX2 (code 66) and material 'مادة 2' through the UI. Both were removed afterwards by their ids (box 6aedaaed20b1311b1ba85fa2, material 6aedaaee20b1311b1ba85fa3), and 'مادة 2' was pulled from all 9 boxes. Quantities were restored: BOX11 شريطي 8M = 2, and all box totals match the originals (BOX11 27, BOX12 44, ...). History log entries from the test inc/dec/set actions on BOX11 remain in the database.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wait about 1.5s after the login screen renders before tapping role-manager-btn; an earlier tap was sometimes ignored during hydration. Sheet elements report y greater than 667 right after opening because of the slide animation, but they can be tapped. Technician box codes are cached per JS session.",
+  "rca_of_issue": "The PIN sheet bug from iteration 1 is resolved by the scrollable Sheet content and by skipping KeyboardAvoidingView on web. Verified by tapping without force=True at 375x667."
+}

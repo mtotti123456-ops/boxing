@@ -19,6 +19,10 @@ type UserContextValue = {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
+// Box codes a technician entered this session; wiped on logout so the next
+// person on the same phone must enter them again.
+export const codeCache = new Map<string, string>();
+
 export function UserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -41,6 +45,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    codeCache.clear();
     setUser(null);
     await storage.removeItem(NAME_KEY);
     await storage.removeItem(ROLE_KEY);

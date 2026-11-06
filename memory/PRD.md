@@ -1,0 +1,27 @@
+# Box Manager — PRD
+
+## Original problem statement
+Arabic (RTL) mobile app "Box Manager" for managing internet box inventory. Dark blue, clean, big numbers & buttons for technicians. Grid of 9 boxes (BOX4, BOX11, BOX12, BOX13, BOX14, BOX25, BOX29, BOX30, XOX54), each with its own color/icon, name, total count and code. Roles: Manager (PIN 1234; all boxes, add boxes, edit quantities, add materials, full history, cross-box search) and Technician (علالي, زين, باقر, حسين; no password; only assigned boxes, +/- only, must enter box code to open). Detail shows ALL 15 materials; 0 = red "خلص - 0", >0 = green. No time/duration shown anywhere.
+
+## User choices
+- بليت total = قديم + جديد (e.g., BOX11 بليت = 13, note "قديم 10 / جديد 3")
+- All boxes assigned to all technicians initially; manager can change it
+- Manager can add new material types, which appear in all boxes at 0
+
+## Architecture
+- Backend: FastAPI + MongoDB (`boxes`, `materials`, `history`, `login_events`), seeded on first start. Manager PIN and technician list live in backend/.env.
+- Frontend: Expo Router stack: `/` login, `/home` grid, `/box/[id]` detail, `/search`, `/history`, `/manage`. Almarai Arabic font, Ionicons, React Query, toasts, bottom sheets.
+
+## Implemented (2026-06)
+- Role login, session kept on the device, box codes cleared on logout
+- Role-filtered box grid with unique colors and icons, pull to refresh
+- Detail page with all materials, red/green states, +/- for everyone, manual edit for the manager only
+- Technician box code gate, checked by the server, with code remembered for the session
+- Manager search grouped by material, history with date only and per-box filter
+- Manage screen: add box, edit name/code/assigned technicians, add material type
+- Tested by the testing agent in 2 rounds; all flows pass
+
+## Backlog
+- P1: Delete or archive boxes and material types
+- P1: Proper login tokens (today the role is trusted from the request; fine for an internal tool)
+- P2: Export inventory or history to Excel/PDF, low-stock alerts, per-technician activity report

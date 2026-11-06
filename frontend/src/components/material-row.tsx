@@ -1,5 +1,6 @@
-// Material row inside a box detail: name (+ note), big quantity number and
-// quick +/-/edit buttons. qty > 0 -> green number, qty 0 -> red "خلص - 0".
+// Material row inside a box detail. Two lines so long names never break:
+// top = name (+ note) and the big quantity; bottom = wide +/-/edit buttons.
+// qty > 0 -> green number, qty 0 -> red "خلص - 0".
 
 import { Pressable, Text, View } from "react-native";
 
@@ -19,8 +20,6 @@ type Props = {
 
 const useStyles = makeStyles((colors) => ({
   row: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
     backgroundColor: colors.surfaceSecondary,
     borderRadius: 22,
     borderWidth: 1,
@@ -28,18 +27,19 @@ const useStyles = makeStyles((colors) => ({
     padding: 16,
     gap: 12,
   },
+  rowEmpty: { borderColor: `${colors.error}55` },
+  top: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   info: { flex: 1 },
-  name: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 17 },
-  note: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 12, marginTop: 2 },
-  qtyWrap: { minWidth: 86, alignItems: "center" },
-  qty: { fontFamily: "Almarai-ExtraBold", fontSize: 26, color: colors.successText, textAlign: "center" },
-  qtyZero: { ...rtlText, fontFamily: "Almarai-Bold", fontSize: 16, color: colors.errorText },
+  name: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 18 },
+  note: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 12, marginTop: 4 },
+  qty: { fontFamily: "Almarai-ExtraBold", fontSize: 30, color: colors.successText },
+  qtyZero: { ...rtlText, fontFamily: "Almarai-ExtraBold", fontSize: 18, color: colors.errorText },
   actions: { flexDirection: "row-reverse", gap: 8 },
-  btn: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  btn: { flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  btnEdit: { flex: 0, width: 56 },
   btnDisabled: { opacity: 0.5 },
   btnDec: { backgroundColor: colors.surfaceTertiary },
   btnInc: { backgroundColor: colors.brandPrimary },
-  btnEdit: { backgroundColor: colors.surfaceTertiary },
 }));
 
 export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEdit }: Props) {
@@ -47,12 +47,12 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
   const { colors } = useTheme();
   const isEmpty = material.qty <= 0;
   return (
-    <View style={styles.row} testID={`material-row-${index}`}>
-      <View style={styles.info}>
-        <Text style={styles.name}>{material.name}</Text>
-        {material.note ? <Text style={styles.note}>{material.note}</Text> : null}
-      </View>
-      <View style={styles.qtyWrap}>
+    <View style={[styles.row, isEmpty && styles.rowEmpty]} testID={`material-row-${index}`}>
+      <View style={styles.top}>
+        <View style={styles.info}>
+          <Text style={styles.name}>{material.name}</Text>
+          {material.note ? <Text style={styles.note}>{material.note}</Text> : null}
+        </View>
         {isEmpty ? (
           <Text style={styles.qtyZero} testID={`material-qty-${index}`}>
             خلص - 0
@@ -65,22 +65,22 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
       </View>
       <View style={styles.actions}>
         <Pressable
-          testID={`material-dec-${index}`}
-          accessibilityLabel={`أنقص ${material.name}`}
-          onPress={onDec}
-          disabled={busy}
-          style={[styles.btn, styles.btnDec, busy && styles.btnDisabled]}
-        >
-          <Icon name="remove" size={20} color={colors.onSurface} />
-        </Pressable>
-        <Pressable
           testID={`material-inc-${index}`}
           accessibilityLabel={`أضف ${material.name}`}
           onPress={onInc}
           disabled={busy}
           style={[styles.btn, styles.btnInc, busy && styles.btnDisabled]}
         >
-          <Icon name="add" size={22} color={colors.onBrandPrimary} />
+          <Icon name="add" size={26} color={colors.onBrandPrimary} />
+        </Pressable>
+        <Pressable
+          testID={`material-dec-${index}`}
+          accessibilityLabel={`أنقص ${material.name}`}
+          onPress={onDec}
+          disabled={busy}
+          style={[styles.btn, styles.btnDec, busy && styles.btnDisabled]}
+        >
+          <Icon name="remove" size={26} color={colors.onSurface} />
         </Pressable>
         {canEdit ? (
           <Pressable
@@ -88,9 +88,9 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
             accessibilityLabel={`تعديل كمية ${material.name}`}
             onPress={onEdit}
             disabled={busy}
-            style={[styles.btn, styles.btnEdit, busy && styles.btnDisabled]}
+            style={[styles.btn, styles.btnDec, styles.btnEdit, busy && styles.btnDisabled]}
           >
-            <Icon name="pencil" size={18} color={colors.onSurfaceTertiary} />
+            <Icon name="pencil" size={20} color={colors.onSurfaceTertiary} />
           </Pressable>
         ) : null}
       </View>

@@ -1,7 +1,7 @@
 // Manager-only: full history log (who, what, how many, date — no clock time).
 // Filterable per box with a chip row.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -81,6 +81,8 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const { user, ready } = useUser();
   const [boxFilter, setBoxFilter] = useState("");
+  // RTL chip strip: start at the right edge so "الكل" is visible first.
+  const chipsRef = useRef<ScrollView>(null);
 
   const boxesQuery = useQuery({
     queryKey: qk.boxes("manager", ""),
@@ -104,7 +106,9 @@ export default function HistoryScreen() {
       <AppHeader title="سجل العمليات" subtitle="كل إضافة ونقص في كل الصناديق" onBack={() => router.back()} />
 
       <ScrollView
+        ref={chipsRef}
         horizontal
+        onContentSizeChange={() => chipsRef.current?.scrollToEnd({ animated: false })}
         showsHorizontalScrollIndicator={false}
         style={styles.chips}
         contentContainerStyle={{ flexDirection: "row-reverse", gap: spacing.sm, paddingHorizontal: spacing.lg }}

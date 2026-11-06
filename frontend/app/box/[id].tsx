@@ -16,10 +16,7 @@ import { Screen, AppHeader } from "@/src/components/screen";
 import { Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
-import { useUser } from "@/src/user";
-
-// Codes entered this session so a technician doesn't retype them.
-const codeCache = new Map<string, string>();
+import { codeCache, useUser } from "@/src/user";
 
 const useStyles = makeStyles((colors) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -34,12 +31,12 @@ const useStyles = makeStyles((colors) => ({
   totalChipValue: { color: colors.onSurface, fontFamily: "Almarai-ExtraBold", fontSize: 20 },
   sheetHint: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 13, marginBottom: 12 },
   bigInput: {
-    height: 64,
+    height: 56,
     borderRadius: 14,
     backgroundColor: colors.surfaceTertiary,
     color: colors.onSurface,
     fontFamily: "Almarai-ExtraBold",
-    fontSize: 24,
+    fontSize: 22,
     textAlign: "center",
     marginBottom: 12,
   },
@@ -69,6 +66,7 @@ export default function BoxDetail() {
   const [pinError, setPinError] = useState(false);
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [editError, setEditError] = useState("");
 
   const isManager = user?.role === "manager";
 
@@ -104,7 +102,9 @@ export default function BoxDetail() {
       if (!res.changed && vars.action === "dec") toast.show("الكمية صفر بالفعل", "info");
       if (res.changed && vars.action === "set") toast.show("تم تحديث الكمية", "success");
     },
-    onError: (e: Error) => toast.show(e.message, "error"),
+    onError: (e: Error, vars) => {
+      if (vars.action !== "set") toast.show(e.message, "error");
+    },
   });
 
   function inc(material: MaterialItem) {
@@ -119,12 +119,18 @@ export default function BoxDetail() {
 
   function saveEdit() {
     const value = parseInt(editValue, 10);
-    if (Number.isNaN(value) || value < 0) {
-      toast.show("أدخل رقماً صحيحاً", "error");
+    if (!/^\d+$/.test(editValue.trim()) || Number.isNaN(value) || value < 0) {
+      setEditError("أدخل رقماً صحيحاً");
       return;
     }
-    qtyMut.mutate({ material: editing!.name, action: "set", value });
-    setEditing(null);
+    setEditError("");
+    qtyMut.mutate(
+      { material: editing!.name, action: "set", value },
+      {
+        onSuccess: () => setEditing(null),
+        onError: (e: Error) => setEditError(e.message),
+      },
+    );
   }
 
   if (!ready) return null;
@@ -166,6 +172,7 @@ export default function BoxDetail() {
               onEdit={() => {
                 setEditing(item);
                 setEditValue(String(item.qty));
+                setEditError("");
               }}
             />
           )}
@@ -219,7 +226,8 @@ export default function BoxDetail() {
           autoFocus
           selectTextOnFocus
         />
-        <Pressable testID="qty-edit-save-button" style={styles.primaryBtn} onPress={saveEdit}>
+        {editError ? <Text style={styles.error} testID="qty-edit-error">{editError}</Text> : null}
+        <Pressable testID="qty-edit-save-button" style={styles.primaryBtn} onPress={saveEdit} disabled={qtyMut.isPending}>
           <Text style={styles.primaryBtnText}>حفظ</Text>
         </Pressable>
       </Sheet>

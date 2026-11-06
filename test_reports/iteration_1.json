@@ -1,0 +1,36 @@
+{
+  "summary": "Live mobile web preview tested for technician and manager login plus BOX11 detail. Core authentication, role filtering, manager access, 15-material rendering, total 27, and zero-quantity labels passed. Technician box-code submit is not reachable at the 375x667 viewport after the keyboard opens.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Technician box PIN Sheet",
+        "issue": "At the required mobile viewport (375x667), focusing pin-input opens the keyboard and pushes pin-submit-button below the visible viewport; Playwright reports the control outside the viewport and the normal tap flow cannot submit code 99 or 11.",
+        "testID": "pin-input, pin-submit-button",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_1.json"],
+  "action_items": [
+    "Fix the bottom Sheet keyboard/viewport behavior so the PIN submit button remains tappable at 375x667; retest wrong and correct technician codes.",
+    "Align frontend API configuration with the required EXPO_BACKEND_URL contract, or explicitly retain EXPO_PUBLIC_BACKEND_URL consistently in environment and documentation; src/api.ts currently reads only EXPO_PUBLIC_BACKEND_URL."
+  ],
+  "critical_code_review_comments": [
+    "src/api.ts uses EXPO_PUBLIC_BACKEND_URL while the testing contract specifies EXPO_BACKEND_URL; this is currently masked because frontend/.env defines the public variant.",
+    "The Sheet uses maxHeight 88% and KeyboardAvoidingView, but its content is not scrollable, allowing focused form actions to fall below the mobile viewport."
+  ],
+  "updated_files": ["/app/test_reports/iteration_1.json"],
+  "success_rate": {"backend": "100% (prior smoke-test context; no new backend suite run)", "frontend": "80% of executed checks passed"},
+  "seed_data_creation": "None. Existing TESTBOX/material data was not modified.",
+  "retest_needed": true,
+  "should_call_test_agent_after_fix": true,
+  "context_for_next_testing_agent": "Technician login reaches 9 cards and toolbar is correctly hidden. Manager wrong PIN stays on login; correct PIN reaches home. Manager BOX11 opens with 15 rows and total 27; 10 zero rows show خلص - 0. PIN flow needs retest after Sheet fix.",
+  "rca_of_issue": "Reproduction: technician علالي -> BOX11 -> focus pin-input at 375x667. The keyboard reduces available viewport, while Sheet content is a non-scrollable View; pin-submit-button is rendered below the viewport. This is a mobile layout/keyboard handling defect, not an API failure."
+}

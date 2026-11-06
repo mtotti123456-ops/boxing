@@ -90,6 +90,7 @@ const useStyles = makeStyles((colors) => ({
   matChipText: { ...rtlText, color: colors.onSurfaceSecondary, fontFamily: "Almarai", fontSize: 13 },
   center: { alignItems: "center", justifyContent: "center", paddingVertical: 40 },
   sectionGap: { marginTop: 8 },
+  error: { ...rtlText, color: colors.errorText, fontFamily: "Almarai-Bold", fontSize: 14, textAlign: "center", marginBottom: 8 },
 }));
 
 export default function ManageScreen() {
@@ -119,6 +120,8 @@ export default function ManageScreen() {
 
   const [addMatOpen, setAddMatOpen] = useState(false);
   const [matName, setMatName] = useState("");
+  // Errors shown inside the open sheet (toasts sit behind the modal backdrop).
+  const [sheetError, setSheetError] = useState("");
 
   const technicians = techQuery.data?.technicians ?? [];
 
@@ -137,7 +140,7 @@ export default function ManageScreen() {
       setNewCode("");
       toast.show("تمت إضافة الصندوق", "success");
     },
-    onError: (e: Error) => toast.show(e.message, "error"),
+    onError: (e: Error) => setSheetError(e.message),
   });
 
   const updateBoxMut = useMutation({
@@ -147,7 +150,7 @@ export default function ManageScreen() {
       setEditBox(null);
       toast.show("تم الحفظ", "success");
     },
-    onError: (e: Error) => toast.show(e.message, "error"),
+    onError: (e: Error) => setSheetError(e.message),
   });
 
   const createMatMut = useMutation({
@@ -158,7 +161,7 @@ export default function ManageScreen() {
       setMatName("");
       toast.show("تمت إضافة المادة لكل الصناديق", "success");
     },
-    onError: (e: Error) => toast.show(e.message, "error"),
+    onError: (e: Error) => setSheetError(e.message),
   });
 
   if (!ready) return null;
@@ -172,6 +175,7 @@ export default function ManageScreen() {
     setEditName(box.name);
     setEditCode(box.code);
     setEditAssigned([...box.assigned]);
+    setSheetError("");
   }
 
   return (
@@ -180,14 +184,20 @@ export default function ManageScreen() {
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl }]} showsVerticalScrollIndicator={false}>
         <View style={styles.actionRow}>
-          <Pressable testID="add-box-button" style={styles.actionBtn} onPress={() => setAddBoxOpen(true)}>
+          <Pressable testID="add-box-button" style={styles.actionBtn} onPress={() => {
+              setSheetError("");
+              setAddBoxOpen(true);
+            }}>
             <Icon name="add" size={20} color={colors.onBrandPrimary} />
             <Text style={styles.actionBtnText}>إضافة صندوق</Text>
           </Pressable>
           <Pressable
             testID="add-material-button"
             style={[styles.actionBtn, styles.actionBtnSecondary]}
-            onPress={() => setAddMatOpen(true)}
+            onPress={() => {
+              setSheetError("");
+              setAddMatOpen(true);
+            }}
           >
             <Icon name="add" size={20} color={colors.onSurface} />
             <Text style={[styles.actionBtnText, styles.actionBtnTextSecondary]}>إضافة مادة</Text>
@@ -247,6 +257,7 @@ export default function ManageScreen() {
           placeholderTextColor={colors.muted}
           keyboardType="number-pad"
         />
+        {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="box-create-button" style={styles.primaryBtn} onPress={() => createBoxMut.mutate()} disabled={createBoxMut.isPending}>
           <Text style={styles.primaryBtnText}>إضافة</Text>
         </Pressable>
@@ -276,6 +287,7 @@ export default function ManageScreen() {
             </Pressable>
           );
         })}
+        {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="box-save-button" style={styles.primaryBtn} onPress={() => updateBoxMut.mutate()} disabled={updateBoxMut.isPending}>
           <Text style={styles.primaryBtnText}>حفظ</Text>
         </Pressable>
@@ -291,6 +303,7 @@ export default function ManageScreen() {
           placeholder="مثال: سبليتر 2"
           placeholderTextColor={colors.muted}
         />
+        {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="material-create-button" style={styles.primaryBtn} onPress={() => createMatMut.mutate()} disabled={createMatMut.isPending}>
           <Text style={styles.primaryBtnText}>إضافة</Text>
         </Pressable>

@@ -1,8 +1,9 @@
 // Lightweight bottom sheet built on RN Modal (slide-up card + dim backdrop).
-// Keyboard-safe via react-native-keyboard-controller.
+// Content is scrollable + keyboard-safe so action buttons never fall out of
+// reach on small screens (react-native-keyboard-controller, native only).
 
 import type { ReactNode } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
@@ -18,8 +19,9 @@ const useStyles = makeStyles((colors) => ({
     borderTopRightRadius: 22,
     paddingTop: 10,
     paddingHorizontal: 16,
-    maxHeight: "88%",
+    maxHeight: "85%",
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   handle: { alignSelf: "center", width: 44, height: 4, borderRadius: 999, backgroundColor: colors.surfaceTertiary, marginBottom: 10 },
   head: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   title: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-ExtraBold", fontSize: 18, flex: 1 },
@@ -40,23 +42,37 @@ export function Sheet({
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const content = (
+    <View style={styles.backdrop}>
+      <Pressable style={styles.flex} onPress={onClose} accessibilityLabel="إغلاق" testID="sheet-backdrop" />
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={styles.handle} />
+        <View style={styles.head}>
+          <Text style={styles.title}>{title}</Text>
+          <Pressable testID="sheet-close-button" onPress={onClose} style={styles.closeBtn}>
+            <Icon name="close" size={18} color={colors.onSurfaceTertiary} />
+          </Pressable>
+        </View>
+        <ScrollView
+          style={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      </View>
+    </View>
+  );
   return (
     <Modal transparent visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.flex}>
-        <View style={styles.backdrop}>
-          <Pressable style={styles.flex} onPress={onClose} accessibilityLabel="إغلاق" testID="sheet-backdrop" />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
-            <View style={styles.handle} />
-            <View style={styles.head}>
-              <Text style={styles.title}>{title}</Text>
-              <Pressable testID="sheet-close-button" onPress={onClose} style={styles.closeBtn}>
-                <Icon name="close" size={18} color={colors.onSurfaceTertiary} />
-              </Pressable>
-            </View>
-            {children}
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+      {Platform.OS === "web" ? (
+        content
+      ) : (
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.flex}>
+          {content}
+        </KeyboardAvoidingView>
+      )}
     </Modal>
   );
 }
