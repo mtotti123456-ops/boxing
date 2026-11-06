@@ -1,0 +1,156 @@
+{
+  "app_name": "إدارة الصناديق - Box Manager",
+  "personality": "7 Dark-First Utility DARK (with Arabic RTL localized inventory layout)",
+  "personality_one_liner": "An ultra-organized, high-contrast dark-blue utility interface engineered for field technicians and managers managing internet box inventories in Arabic.",
+  "color": {
+    "surface": "#0E1525",
+    "onSurface": "#F0F4F8",
+    "surfaceSecondary": "#17223B",
+    "onSurfaceSecondary": "#FFFFFF",
+    "surfaceTertiary": "#223154",
+    "onSurfaceTertiary": "#94A3B8",
+    "surfaceInverse": "#FFFFFF",
+    "onSurfaceInverse": "#0E1525",
+    "brand": "#1D4ED8",
+    "brandPrimary": "#2563EB",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#3B82F6",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#1E3A8A",
+    "onBrandTertiary": "#93C5FD",
+    "success": "#059669",
+    "onSuccess": "#ECFDF5",
+    "warning": "#D97706",
+    "onWarning": "#FFFBEB",
+    "error": "#DC2626",
+    "onError": "#FEF2F2",
+    "info": "#0284C7",
+    "onInfo": "#F0F9FF",
+    "border": "#273752",
+    "borderStrong": "#3B82F6",
+    "divider": "#1E293B",
+    "muted": "#94A3B8",
+    "onBrand": "#FFFFFF"
+  },
+  "typography": {
+    "displayFontFamily": "Cairo",
+    "textFontFamily": "Cairo",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous and precise touch spacing designed for mobile field technicians with glove-friendly large buttons and right-to-left RTL layout.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 8,
+    "md": 14,
+    "lg": 22,
+    "pill": 999
+  },
+  "shadow_tier": 1,
+  "navigation": "stack_only",
+  "icon_set": "Ionicons",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": [
+      "Use solid high-contrast dark surfaces for high legibility under sunlight and outdoor field conditions",
+      "Keep numerical indicators large and bold"
+    ],
+    "dont's": [
+      "Avoid low contrast semi-transparent blur over data tables"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-blur",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "LoginScreen",
+      "purpose": "Role picker (Manager with PIN 1234 or Technician by name selection) in Arabic RTL",
+      "states": {
+        "loading": "جاري التحميل...",
+        "empty": "لا توجد حسابات مسجلة",
+        "error": "الرمز السري غير صحيح أو الحقل فارغ"
+      },
+      "layout": "Centered clean dark card with role tabs (مدير / فني), name selector dropdown, and Manager PIN input field. Right-to-left Arabic alignment."
+    },
+    {
+      "name": "DashboardScreen",
+      "purpose": "Grid of 9 internet boxes with unique colors, icons, material counts, and role filtering",
+      "states": {
+        "loading": "جاري تحميل الصناديق...",
+        "empty": "لا توجد صناديق مخصصة لك",
+        "error": "فشل تحميل البيانات. يعادة المحاولة."
+      },
+      "layout": "Grid of 9 box cards (BOX4, BOX11, BOX12, BOX13, BOX14, BOX25, BOX29, BOX30, XOX54). Each card features a unique accent color, custom network icon, box name in Arabic/English, total materials count, and unique code. Manager tools bar at top for search across boxes, history log, and box management."
+    },
+    {
+      "name": "BoxDetailScreen",
+      "purpose": "View all materials for a specific box (0 qty in red 'خلص - 0', >0 in green) with +/-/edit quantity buttons",
+      "states": {
+        "loading": "جاري تحميل محتويات الصندوق...",
+        "empty": "الصندوق فارغ حالياً",
+        "error": "خطأ في الاتصال بالخادم"
+      },
+      "layout": "Header with box name and unique code. Material list items displaying item name, quantity badge (Green for >0, Red 'خلص - 0' for 0), and quick increment/decrement (+ / -) buttons alongside edit modal."
+    },
+    {
+      "name": "ManagerSearchScreen",
+      "purpose": "Manager-only search across all materials in all boxes",
+      "states": {
+        "loading": "جاري البحث...",
+        "empty": "لم يتم العثور على مواد مطابقة",
+        "error": "حدث خطأ أثناء البحث"
+      },
+      "layout": "Top search bar with Arabic placeholder, filtering through all materials across all 9 boxes instantly, displaying box origin and quantities."
+    },
+    {
+      "name": "ManagerHistoryLogScreen",
+      "purpose": "Full audit history log of all inventory movements and quantity updates",
+      "states": {
+        "loading": "جاري تحميل السجل...",
+        "empty": "لا توجد عمليات مسجلة في السجل",
+        "error": "فشل تحميل السجل"
+      },
+      "layout": "Chronological timeline of inventory updates showing user name, action, timestamp (no clock/duration), and quantity changes."
+    },
+    {
+      "name": "ManagerManagementScreen",
+      "purpose": "Manager box management (add box, set PINs, assign technicians, add material types)",
+      "states": {
+        "loading": "جاري التحميل...",
+        "empty": "لا توجد صناديق أو مواد مسجلة",
+        "error": "فشل حفظ التعديلات"
+      },
+      "layout": "Tabbed or sectioned management dashboard allowing box addition, PIN configuration, technician assignment checklists, and new material type registration."
+    }
+  ],
+  "images": {
+    "app_logo": {
+      "url": "https://images.unsplash.com/photo-1761044591996-7a05341a3e12?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwxfHx0ZWxlY29tJTIwbmV0d29yayUyMGVqumlwbWVudCUyMHNlcnZlciUyMHJhY2slMjBtaW5pbWFsaXN0JTIwZGFyayUyMGljb24lMjBsb2dvfGVufDB8fHx8MTc5Mzk1OTA1Nnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Box Manager Logo"
+    }
+  },
+  "instructions_to_main_agent": "Implement Arabic RTL layout across all screens with I18n support. Build the 9 boxes grid with distinct unique colors and icons for BOX4, BOX11, BOX12, BOX13, BOX14, BOX25, BOX29, BOX30, XOX54. Ensure role-based access (Manager with PIN 1234, Technician sees assigned boxes only). Box detail page must show 0 quantities in red with 'خلص - 0' and positive quantities in green, with quick + / - / edit buttons. Manager features include search across boxes, history log, adding new boxes, setting PINs, assigning technicians, and adding material types. No time or duration displayed anywhere in the app."
+}
