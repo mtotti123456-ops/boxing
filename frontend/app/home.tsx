@@ -99,7 +99,7 @@ export default function Home() {
         <View style={styles.headerRow}>
           <View style={styles.titleBlock}>
             <Text style={styles.title}>الصناديق</Text>
-            <Text style={styles.subtitle}>{isManager ? "إدارة كاملة لكل الصناديق" : `أهلاً ${user.name}`}</Text>
+            <Text style={styles.subtitle}>{isManager ? "إدارة كاملة لكل الصناديق" : "اختر الصندوق"}</Text>
           </View>
           <Pressable testID="logout-button" accessibilityLabel="تسجيل خروج" style={styles.iconBtn} onPress={logout}>
             <Icon name="log-out" size={22} color={colors.errorText} />

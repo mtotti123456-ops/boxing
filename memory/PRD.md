@@ -21,6 +21,7 @@ Arabic (RTL) mobile app "Box Manager" for managing internet box inventory. Dark 
 - Manage screen: add box, edit name/code/assigned technicians, add material type
 - Tested by the testing agent in 2 rounds; all flows pass
 - Fix (2026-06): fixed the blank white preview. The app no longer holds the splash screen at startup, no longer waits on fonts with an empty screen (it paints the dark background, and continues after a font error or a 4-second timeout). Data untouched.
+- Change (2026-06): technician names removed. Choosing فني lists the boxes; tapping one opens its materials page directly, with no box code. Technician actions show as "فني" in history. Manager login (1234) unchanged. The technician assignment list in Manage now does nothing.
 
 ## Backlog
 - P1: Delete or archive boxes and material types

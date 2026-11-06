@@ -1,7 +1,7 @@
-// Login: choose role (مدير / فني). Technicians pick their name, the manager
-// enters the PIN. Full RTL Arabic.
+// Login: choose role (مدير / فني). Technicians pick a box and go straight to
+// its materials page; the manager enters the PIN. Full RTL Arabic.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -81,20 +81,24 @@ export default function Login() {
   const { colors } = useTheme();
   const { user, ready, signIn } = useUser();
   const [role, setRole] = useState<Role>("technician");
-  const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  // Set while a technician box tap is navigating, so the auto-redirect to
+  // /home below doesn't override the jump to the box page.
+  const openingBox = useRef(false);
 
-  const techQuery = useQuery({ queryKey: qk.technicians(), queryFn: api.technicians });
-  const technicians = techQuery.data?.technicians ?? [];
+  const boxesQuery = useQuery({
+    queryKey: qk.boxes("technician", ""),
+    queryFn: () => api.boxes("technician", ""),
+  });
+  const boxes = boxesQuery.data ?? [];
 
   useEffect(() => {
-    if (ready && user) router.replace("/home");
+    if (ready && user && !openingBox.current) router.replace("/home");
   }, [ready, user]);
 
   const loginMut = useMutation({
-    mutationFn: () =>
-      api.login({ role, name: role === "manager" ? "المدير" : name, pin: role === "manager" ? pin : undefined }),
+    mutationFn: () => api.login({ role: "manager", name: "المدير", pin }),
     onSuccess: async (session) => {
       await signIn(session);
       router.replace("/home");
@@ -102,13 +106,24 @@ export default function Login() {
     onError: (e: Error) => setError(e.message),
   });
 
+  const boxMut = useMutation({
+    mutationFn: (_boxId: string) => api.login({ role: "technician", name: "" }),
+    onMutate: () => {
+      openingBox.current = true;
+    },
+    onSuccess: async (session, boxId) => {
+      await signIn(session);
+      router.replace(`/box/${boxId}`);
+    },
+    onError: (e: Error) => {
+      openingBox.current = false;
+      setError(e.message);
+    },
+  });
+
   function submit() {
     setError("");
-    if (role === "technician" && !name) {
-      setError("اختر اسمك");
-      return;
-    }
-    if (role === "manager" && !pin) {
+    if (!pin) {
       setError("أدخل الرمز السري");
       return;
     }
@@ -161,23 +176,29 @@ export default function Login() {
 
         {role === "technician" ? (
           <View style={{ gap: 10 }}>
-            <Text style={styles.sectionLabel}>اختر اسمك</Text>
+            <Text style={styles.sectionLabel}>اختر الصندوق</Text>
             <View style={styles.namesGrid}>
-              {technicians.map((t, i) => (
+              {boxes.map((b) => (
                 <Pressable
-                  key={t}
-                  testID={`tech-name-${i}`}
-                  style={[styles.nameBtn, name === t && styles.nameBtnSelected]}
+                  key={b.id}
+                  testID={`login-box-${b.name.toLowerCase()}`}
+                  style={({ pressed }) => [
+                    styles.nameBtn,
+                    { borderWidth: 2, borderColor: b.color },
+                    pressed && styles.nameBtnSelected,
+                  ]}
                   onPress={() => {
-                    setName(t);
                     setError("");
+                    boxMut.mutate(b.id);
                   }}
+                  disabled={boxMut.isPending}
                 >
-                  <Text style={[styles.nameBtnText, name === t && styles.nameBtnTextSelected]}>{t}</Text>
+                  <Text style={styles.nameBtnText}>{b.name}</Text>
                 </Pressable>
               ))}
-              {technicians.length === 0 ? (
-                <Text style={styles.subtitle}>تعذر تحميل الأسماء، تحقق من الاتصال</Text>
+              {boxesQuery.isLoading ? <ActivityIndicator color={colors.brandSecondary} /> : null}
+              {!boxesQuery.isLoading && boxes.length === 0 ? (
+                <Text style={styles.subtitle}>تعذر تحميل الصناديق، تحقق من الاتصال</Text>
               ) : null}
             </View>
           </View>
@@ -203,18 +224,20 @@ export default function Login() {
 
         {error ? <Text style={styles.error} testID="login-error">{error}</Text> : null}
 
-        <Pressable
-          testID="login-submit-button"
-          style={[styles.submit, loginMut.isPending && styles.submitDisabled]}
-          onPress={submit}
-          disabled={loginMut.isPending}
-        >
-          {loginMut.isPending ? (
-            <ActivityIndicator color={colors.onBrandPrimary} />
-          ) : (
-            <Text style={styles.submitText}>دخول</Text>
-          )}
-        </Pressable>
+        {role === "manager" ? (
+          <Pressable
+            testID="login-submit-button"
+            style={[styles.submit, loginMut.isPending && styles.submitDisabled]}
+            onPress={submit}
+            disabled={loginMut.isPending}
+          >
+            {loginMut.isPending ? (
+              <ActivityIndicator color={colors.onBrandPrimary} />
+            ) : (
+              <Text style={styles.submitText}>دخول</Text>
+            )}
+          </Pressable>
+        ) : null}
       </KeyboardAwareScrollView>
     </Screen>
   );

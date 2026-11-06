@@ -1,14 +1,14 @@
 // Box detail: ALL materials (zero qty shown in red "خلص - 0"), quick +/-
-// buttons, manager-only manual edit. Technicians must enter the box code.
+// buttons, manager-only manual edit. Technicians open their chosen box directly.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
-import { api, ApiError, qk } from "@/src/api";
+import { api, qk } from "@/src/api";
 import type { MaterialItem } from "@/src/api";
 import { Icon } from "@/src/components/icon";
 import { MaterialRow } from "@/src/components/material-row";
@@ -16,7 +16,7 @@ import { Screen, AppHeader } from "@/src/components/screen";
 import { Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
-import { codeCache, useUser } from "@/src/user";
+import { useUser } from "@/src/user";
 
 const useStyles = makeStyles((colors) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -61,9 +61,6 @@ export default function BoxDetail() {
   const toast = useToast();
   const queryClient = useQueryClient();
 
-  const [codeInput, setCodeInput] = useState("");
-  const [code, setCode] = useState(() => codeCache.get(id) ?? "");
-  const [pinError, setPinError] = useState(false);
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [editValue, setEditValue] = useState("");
   const [editError, setEditError] = useState("");
@@ -71,27 +68,11 @@ export default function BoxDetail() {
   const isManager = user?.role === "manager";
 
   const detailQuery = useQuery({
-    queryKey: qk.box(id, code),
-    queryFn: () => api.box(id, user!.role, user!.name, code),
-    enabled: !!user && (isManager || code.length > 0),
+    queryKey: qk.box(id, ""),
+    queryFn: () => api.box(id, user!.role, user!.name, ""),
+    enabled: !!user,
     retry: false,
   });
-
-  // Technician entered a wrong code -> reopen the gate with an error.
-  useEffect(() => {
-    const err = detailQuery.error;
-    if (err instanceof ApiError && err.status === 403 && code) {
-      codeCache.delete(id);
-      setCode("");
-      setCodeInput("");
-      setPinError(true);
-    }
-  }, [detailQuery.error, code, id]);
-
-  // Correct code -> remember it for this session.
-  useEffect(() => {
-    if (detailQuery.data && code) codeCache.set(id, code);
-  }, [detailQuery.data, code, id]);
 
   const qtyMut = useMutation({
     mutationFn: (vars: { material: string; action: "inc" | "dec" | "set"; value: number }) =>
@@ -137,14 +118,13 @@ export default function BoxDetail() {
   if (!user) return <Redirect href="/" />;
 
   const detail = detailQuery.data;
-  const needPin = !isManager && code.length === 0;
 
   return (
     <Screen>
       <AppHeader
         title={detail?.name ?? "الصندوق"}
         subtitle={detail ? `الرمز: ${detail.code}` : undefined}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
         right={
           detail ? (
             <View style={styles.totalChip} testID="box-detail-total">
@@ -182,37 +162,6 @@ export default function BoxDetail() {
           <ActivityIndicator size="large" color={colors.brandSecondary} />
         </View>
       )}
-
-      <Sheet
-        visible={needPin}
-        onClose={() => router.back()}
-        title={`رمز الصندوق ${detail?.name ?? ""}`}
-      >
-        <Text style={styles.sheetHint}>هذا الصندوق محمي برمز خاص، اطلب الرمز من المدير</Text>
-        <TextInput
-          testID="pin-input"
-          style={styles.bigInput}
-          value={codeInput}
-          onChangeText={(t) => {
-            setCodeInput(t);
-            setPinError(false);
-          }}
-          secureTextEntry
-          keyboardType="number-pad"
-          maxLength={8}
-          placeholder="••••"
-          placeholderTextColor={colors.muted}
-        />
-        {pinError ? <Text style={styles.error} testID="pin-error">الرمز غير صحيح</Text> : null}
-        <Pressable
-          testID="pin-submit-button"
-          style={styles.primaryBtn}
-          onPress={() => setCode(codeInput)}
-          disabled={codeInput.length === 0}
-        >
-          <Text style={styles.primaryBtnText}>فتح الصندوق</Text>
-        </Pressable>
-      </Sheet>
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={`تعديل كمية ${editing?.name ?? ""}`}>
         <Text style={styles.sheetHint}>الكمية الحالية: {editing?.qty ?? 0}</Text>

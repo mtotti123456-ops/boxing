@@ -294,9 +294,8 @@ async def login(body: LoginRequest):
             raise HTTPException(status_code=401, detail="الرمز السري غير صحيح")
         name = "المدير"
     elif role == "technician":
-        name = body.name.strip()
-        if name not in TECHNICIANS:
-            raise HTTPException(status_code=400, detail="اسم غير معروف")
+        # Technicians no longer pick a name: they choose a box on the login screen.
+        name = "فني"
     else:
         raise HTTPException(status_code=400, detail="دور غير صحيح")
     try:
@@ -318,8 +317,6 @@ async def list_technicians():
 @api_router.get("/boxes")
 async def list_boxes(role: str = "manager", name: str = ""):
     q: dict = {"deleted_at": None}
-    if role != "manager":
-        q["assigned"] = name
     raw_boxes = await db.boxes.find(q).sort("sort_order", ASCENDING).to_list(200)
     return [box_out(BoxDocument.from_mongo(b)) for b in raw_boxes]
 
@@ -374,11 +371,8 @@ async def update_box(box_id: str, body: BoxUpdateRequest):
 @api_router.get("/boxes/{box_id}")
 async def box_detail(box_id: str, role: str = "manager", name: str = "", code: str = ""):
     doc = await get_box_or_404(box_id)
-    if role != "manager":
-        if name not in doc.assigned:
-            raise HTTPException(status_code=403, detail="هذا الصندوق غير مخصص لك")
-        if not code or code.strip() != doc.code:
-            raise HTTPException(status_code=403, detail="الرمز غير صحيح")
+    if role not in ("manager", "technician"):
+        raise HTTPException(status_code=403, detail="دور غير صحيح")
     return box_detail_out(doc)
 
 
@@ -386,12 +380,7 @@ async def box_detail(box_id: str, role: str = "manager", name: str = "", code: s
 async def change_qty(box_id: str, body: QtyRequest):
     doc = await get_box_or_404(box_id)
     user = body.user.strip()
-    if body.role == "manager":
-        pass
-    elif body.role == "technician":
-        if user not in doc.assigned:
-            raise HTTPException(status_code=403, detail="هذا الصندوق غير مخصص لك")
-    else:
+    if body.role not in ("manager", "technician"):
         raise HTTPException(status_code=403, detail="دور غير صحيح")
 
     idx = next((i for i, m in enumerate(doc.materials) if m.name == body.material), None)
