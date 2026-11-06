@@ -1,0 +1,23 @@
+{
+  "summary": "Blank white preview bug RETEST PASSED. Fresh load + reload at 390x844 render the dark navy login screen (bg rgb(14,21,37)) with title 'إدارة الصناديق' and login-submit-button; 0 console errors / page errors. Data intact (read-only): 9 boxes with totals BOX4 12, BOX11 27, BOX12 44, BOX13 9, BOX14 12, BOX25 18, BOX29 360, BOX30 31, XOX54 396 (re-verified after UI tests). Manager smoke: login PIN 1234 -> 9 box cards -> BOX11 detail 15 material rows, total 27 -> back -> logout OK. Technician smoke: علالي -> BOX11 -> wrong PIN shows 'الرمز غير صحيح', PIN 11 -> detail opens with 15 rows. Native bundles: android 200 (9.59MB) and ios 200 (9.48MB) valid Metro JS.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_boxes_readonly.py", "/app/test_reports/pytest/pytest_results_iter3.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "_layout.tsx: font-loading gate now falls through on error or 4s timeout and renders dark surface; no splash-screen hold. Looks correct.",
+    "expo-splash-screen remains in package.json but is no longer referenced in app/src - harmless (used by expo config plugin)."
+  ],
+  "updated_files": ["/app/backend/tests/test_boxes_readonly.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. No data was created, modified or deleted (no +/- taps).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Technician PIN entry may auto-submit when correct code typed; pin-submit-button can animate out of viewport. Backend URL env is EXPO_PUBLIC_BACKEND_URL in frontend/.env. Read-only regression test: tests/test_boxes_readonly.py.",
+  "rca_of_issue": "Previous blank screen attributed to expo-splash-screen preventAutoHideAsync hold + root layout returning null while fonts loaded; fix verified working."
+}

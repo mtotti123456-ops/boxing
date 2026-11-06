@@ -1,7 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
 import { LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -12,32 +11,37 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { queryClient } from "@/src/query-client";
 import { ToastProvider } from "@/src/components/toast";
 import { UserProvider } from "@/src/user";
+import { useTheme } from "@/src/theme";
 
 // Disable logbox errors etc so that users can see the app
 // and agent works as expected.
 LogBox.ignoreAllLogs(true);
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
-
 export default function RootLayout() {
+  const { colors } = useTheme();
   // Almarai Arabic family — regular for body, extra-bold for big numbers.
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Almarai: require("../assets/fonts/Almarai-Regular.ttf"),
     "Almarai-Bold": require("../assets/fonts/Almarai-Bold.ttf"),
     "Almarai-ExtraBold": require("../assets/fonts/Almarai-ExtraBold.ttf"),
   });
+  // Never block the app on fonts: continue on error or after a short timeout
+  // (falls back to the system font instead of a blank white screen).
+  const [fontTimeout, setFontTimeout] = useState(false);
+  const canRender = fontsLoaded || !!fontError || fontTimeout;
 
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded]);
+    const t = setTimeout(() => setFontTimeout(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
 
   // One app level ErrorBoundary; a render crash shows a reload screen
   // instead of a blank app. GestureHandlerRootView must wrap the whole tree
   // or any gesture/swipe/drawer screen crashes in Expo Go.
-  if (!fontsLoaded) return null;
+  if (!canRender) return <View style={[styles.root, { backgroundColor: colors.surface }]} />;
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.surface }]}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
@@ -47,7 +51,7 @@ export default function RootLayout() {
                 <View style={styles.prewarm} pointerEvents="none">
                   <Icon name="cube" size={1} />
                 </View>
-                <Stack screenOptions={{ headerShown: false }} />
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
               </ToastProvider>
             </UserProvider>
           </KeyboardProvider>

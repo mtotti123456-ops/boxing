@@ -20,6 +20,7 @@ Arabic (RTL) mobile app "Box Manager" for managing internet box inventory. Dark 
 - Manager search grouped by material, history with date only and per-box filter
 - Manage screen: add box, edit name/code/assigned technicians, add material type
 - Tested by the testing agent in 2 rounds; all flows pass
+- Fix (2026-06): fixed the blank white preview. The app no longer holds the splash screen at startup, no longer waits on fonts with an empty screen (it paints the dark background, and continues after a font error or a 4-second timeout). Data untouched.
 
 ## Backlog
 - P1: Delete or archive boxes and material types
