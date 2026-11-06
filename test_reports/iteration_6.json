@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the box passcode lock on backend and frontend at 390x844. Backend: 13/13 tests in test_box_passcode.py pass. Codes and totals match the expected values. Quantity changes with no code or a wrong code return 403 'الرمز خطأ' and the quantity stays the same. The box code and 9999 work for inc, dec and set. verify-code works. The master code change was tested with a wrong current code, bad new codes, 9999→8888 and back to 9999; the DB value is now 9999. Create gives code 7777 and rename gives 7878. Frontend: all requested flows pass (technician BOX29 lock and unlock, manager BOX11 master-code edit, Manage sheets, box locked again after logout and login). I found and fixed 2 bugs: (1) on web the manager edit (pencil) button rendered 0px wide (flex:0); (2) POST /api/boxes returned id:null. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/boxes", "issue": "Returned id:null because doc.id was never set after insert_one. FIXED by setting doc.id from res.inserted_id (server.py create_box). The frontend did not use the id, so users were not affected."},
+      {"endpoint": "GET /api/boxes, GET /api/boxes/{id}", "issue": "Box codes are sent to everyone, including technicians, and the box header shows 'الرمز: 2929' to technicians. The code is easy to guess by design (number twice), so this only matters if the code is meant to be a real secret."},
+      {"endpoint": "POST /api/boxes/{id}/verify-code, /qty, PUT /settings/master-code", "issue": "No limit on wrong code attempts, and the role=manager query parameter is not checked by any auth. The master code change still requires the current code."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MaterialRow edit button", "issue": "On web the button style was btn{flex:1}+btnEdit{flex:0,width:56}. react-native-web turned flex:0 into a 0px width, so material-edit-N measured 0x48 and Playwright reported it hidden; the pencil only showed as overflow. FIXED: flex:1 moved to a new btnGrow style and btnEdit set to {width:56, flexShrink:0}. Now 56x48.", "testID": "material-edit-N", "priority": "HIGH (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Manage > edit box sheet", "issues": ["box-edit-auto-code keeps showing the old code while you type a new name (typed BOX31 and it still showed 2929). It should preview auto_code(editName)."]},
+      {"screen": "Box detail", "issues": ["The pencil icon uses the onSurfaceTertiary color and has low contrast on the dark surfaceTertiary background.", "The code sheet closes and the edit sheet opens right away (two Modals in a row). This works on web, but on iOS a Modal opened while another is still dismissing may not appear. Check on a device or open the edit sheet after the first sheet's onDismiss."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_box_passcode.py", "/app/test_reports/pytest/pytest_passcode.xml"],
+  "action_items": [
+    "Update old regression tests that now fail because of intended changes: test_technician_box_login.py::test_tech_qty_roundtrip (needs code '2929'), ::test_tech_detail_no_code (expects 15 materials, the app has 14), and the box-count/totals checks in test_boxes_readonly.py and test_material_names_spelling.py (now 10 boxes because of test box BOX78).",
+    "Decide whether to keep test box BOX78 (id 6aedb78c667b6fe07a0b0c49, code 7878, total 0). There is no delete endpoint, so it shows in the home grid and the technician box list. Remove it or add a delete endpoint.",
+    "Make the edit-box sheet preview the auto code live from the typed name.",
+    "Optional: hide the box code in the box header for technicians, and limit wrong code attempts."
+  ],
+  "critical_code_review_comments": [
+    "change_qty updates materials.{idx} by array position. If two edits happen at once (e.g. adding a material), the wrong item could be updated. This was already there before this change.",
+    "auto_code joins all digit groups (e.g. 'A1B2' becomes '1212'). A box name with no digits uses the upper-case name as its code. Both are edge cases worth noting.",
+    "server.py is 665 lines, close to the 700-line limit."
+  ],
+  "updated_files": ["/app/backend/server.py (create_box returns the real id)", "/app/frontend/src/components/material-row.tsx (edit button width fix)", "/app/backend/tests/test_box_passcode.py (new)"],
+  "success_rate": {"backend": "100% (13/13 passcode tests)", "frontend": "100% of requested flows (after the edit button width fix)"},
+  "seed_data_creation": "Created BOX77 (asked for in the review request) and renamed it to BOX78; it is still in the DB (no delete endpoint). Quantity tests created history entries for BOX29 material 2 (شريطي 8M) and BOX11 material 2. All quantities were restored (BOX29 total 360, BOX11 total 27). The master code is back to 9999.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the ':visible' selector suffix. Wait about 1s after a Sheet opens before clicking inside it (animation). Material testIDs: material-qty/inc/dec/edit-<index>; index 1 = شريطي 8M. Run pytest with EXPO_PUBLIC_BACKEND_URL exported (read from frontend/.env).",
+  "rca_of_issue": "Edit button 0px: react-native-web expands flex:0 to flex-basis 0%, which overrides width:56 when combined with flex:1 from the base style. create_box id null: Pydantic BaseDocument.id is None before insert and insert_one does not change the model."
+}

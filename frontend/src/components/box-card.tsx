@@ -26,6 +26,7 @@ const useStyles = makeStyles((colors) => ({
   totalRow: { flexDirection: "row-reverse", alignItems: "baseline", gap: 6 },
   totalNum: { fontFamily: "Almarai-ExtraBold", fontSize: 34 },
   totalLabel: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 14 },
+  hint: { ...rtlText, color: colors.onSurfaceTertiary, fontFamily: "Almarai", fontSize: 11 },
 }));
 
 export function BoxCard({ box, onPress }: { box: BoxSummary; onPress: () => void }) {
@@ -50,6 +51,9 @@ export function BoxCard({ box, onPress }: { box: BoxSummary; onPress: () => void
         <Text style={[styles.totalNum, { color: box.color }]}>{box.total}</Text>
         <Text style={styles.totalLabel}>مادة</Text>
       </View>
+      <Text style={styles.hint} testID={`box-code-hint-${box.name.toLowerCase()}`}>
+        الرمز هو رقم البوكس مرتين
+      </Text>
     </Pressable>
   );
 }

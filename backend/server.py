@@ -25,6 +25,8 @@ db = client[os.environ['DB_NAME']]
 
 MANAGER_PASSWORD = os.environ['MANAGER_PASSWORD']
 TECHNICIANS = [t.strip() for t in os.environ['TECHNICIANS'].split(',') if t.strip()]
+# Initial manager master code (stored in the DB on first start; the manager can change it in the app).
+DEFAULT_MASTER_CODE = os.environ['DEFAULT_MASTER_CODE']
 
 DEFAULT_MATERIALS = [
     "سبليتر", "شريطي 8M", "شريطي 100M", "شريطي 150M", "دفعه 12F", "دفعه 24F",
@@ -46,6 +48,12 @@ def fix_material_name(name: str) -> str:
     for old, new in NAME_FIXES:
         name = name.replace(old, new)
     return name
+
+
+def auto_code(box_name: str) -> str:
+    """Automatic box passcode: the box number written twice (BOX29 -> 2929, BOX7 -> 77)."""
+    digits = "".join(re.findall(r"\d+", box_name))
+    return digits * 2 if digits else box_name.upper()
 
 BOX_PALETTE = ["#F59E0B", "#38BDF8", "#34D399", "#F472B6", "#A78BFA", "#FB7185", "#4ADE80", "#FACC15", "#22D3EE"]
 BOX_ICONS = ["cube", "hardware-chip", "server", "layers", "grid", "archive", "file-tray-full", "desktop", "flash"]
@@ -104,6 +112,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "login_events": [
         IndexModel([("at", DESCENDING)], name="at_desc"),
+    ],
+    "settings": [
+        IndexModel([("key", ASCENDING)], name="key", unique=True),
     ],
 }
 
@@ -202,22 +213,30 @@ class LoginRequest(BaseModel):
 
 
 class BoxCreateRequest(BaseModel):
-    name: str
-    code: str = ""
+    name: str = Field(max_length=40)
 
 
 class BoxUpdateRequest(BaseModel):
-    name: Optional[str] = None
-    code: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=40)
     assigned: Optional[List[str]] = None
 
 
 class QtyRequest(BaseModel):
     material: str
     action: Literal["inc", "dec", "set"]
-    value: int = 1
+    value: int = Field(default=1, le=1_000_000)
     user: str
     role: str
+    code: str = Field(default="", max_length=20)
+
+
+class VerifyCodeRequest(BaseModel):
+    code: str = Field(max_length=20)
+
+
+class MasterCodeRequest(BaseModel):
+    current: str = Field(max_length=20)
+    new: str = Field(max_length=20)
 
 
 class MaterialCreateRequest(BaseModel):
@@ -305,9 +324,37 @@ async def migrate_material_names() -> None:
             await db.history.update_many({"material": old_name}, {"$set": {"material": new_name}})
 
 
+async def get_master_code() -> str:
+    row = await db.settings.find_one({"key": "master_code"})
+    return row["value"] if row else DEFAULT_MASTER_CODE
+
+
+def code_matches(entered: str, expected: str) -> bool:
+    return bool(entered) and hmac.compare_digest(entered.encode(), expected.encode())
+
+
+async def code_ok(doc: "BoxDocument", entered: str) -> bool:
+    entered = entered.strip()
+    return code_matches(entered, doc.code) or code_matches(entered, await get_master_code())
+
+
+async def migrate_box_codes() -> None:
+    """Idempotent: every box code is its number written twice; ensure the master code exists."""
+    async for raw in db.boxes.find({}, {"name": 1, "code": 1}):
+        code = auto_code(raw["name"])
+        if raw.get("code") != code:
+            await db.boxes.update_one({"_id": raw["_id"]}, {"$set": {"code": code}})
+    await db.settings.update_one(
+        {"key": "master_code"},
+        {"$setOnInsert": {"key": "master_code", "value": DEFAULT_MASTER_CODE}},
+        upsert=True,
+    )
+
+
 async def startup_data() -> None:
     await migrate_material_names()
     await seed_if_empty()
+    await migrate_box_codes()
 
 
 async def seed_if_empty() -> None:
@@ -325,7 +372,7 @@ async def seed_if_empty() -> None:
             docs.append(
                 BoxDocument(
                     name=name,
-                    code=code,
+                    code=auto_code(name),
                     color=BOX_PALETTE[i % len(BOX_PALETTE)],
                     icon=BOX_ICONS[i % len(BOX_ICONS)],
                     assigned=list(TECHNICIANS),
@@ -400,7 +447,7 @@ async def create_box(body: BoxCreateRequest):
     count = await db.boxes.count_documents({})
     last = await db.boxes.find_one({"deleted_at": None}, sort=[("sort_order", DESCENDING)])
     sort_order = (last["sort_order"] + 1) if last and last.get("sort_order") is not None else count
-    code = body.code.strip() or "".join(re.findall(r"\d+", name)) or name
+    code = auto_code(name)
     master = await db.materials.find().sort("created_at", ASCENDING).to_list(500)
     doc = BoxDocument(
         name=name,
@@ -411,7 +458,8 @@ async def create_box(body: BoxCreateRequest):
         materials=[MaterialQty(name=m["name"]) for m in master],
         sort_order=sort_order,
     )
-    await db.boxes.insert_one(doc.to_mongo())
+    res = await db.boxes.insert_one(doc.to_mongo())
+    doc.id = str(res.inserted_id)
     return box_out(doc)
 
 
@@ -427,8 +475,7 @@ async def update_box(box_id: str, body: BoxUpdateRequest):
         if clash:
             raise HTTPException(status_code=400, detail="الاسم مستخدم من صندوق آخر")
         updates["name"] = name
-    if body.code is not None:
-        updates["code"] = body.code.strip()
+        updates["code"] = auto_code(name)
     if body.assigned is not None:
         updates["assigned"] = [a for a in body.assigned if a in TECHNICIANS]
     if updates:
@@ -445,12 +492,36 @@ async def box_detail(box_id: str, role: str = "manager", name: str = "", code: s
     return box_detail_out(doc)
 
 
+@api_router.post("/boxes/{box_id}/verify-code")
+async def verify_box_code(box_id: str, body: VerifyCodeRequest):
+    doc = await get_box_or_404(box_id)
+    if not await code_ok(doc, body.code):
+        raise HTTPException(status_code=403, detail="الرمز خطأ")
+    return {"ok": True}
+
+
+@api_router.put("/settings/master-code")
+async def change_master_code(body: MasterCodeRequest, role: str = "manager"):
+    if role != "manager":
+        raise HTTPException(status_code=403, detail="للمدير فقط")
+    if not code_matches(body.current.strip(), await get_master_code()):
+        raise HTTPException(status_code=403, detail="الرمز الحالي خطأ")
+    new = body.new.strip()
+    if not re.fullmatch(r"\d{4,8}", new):
+        raise HTTPException(status_code=400, detail="الرمز الجديد يجب أن يكون من 4 إلى 8 أرقام")
+    await db.settings.update_one({"key": "master_code"}, {"$set": {"value": new}}, upsert=True)
+    return {"ok": True}
+
+
 @api_router.post("/boxes/{box_id}/qty")
 async def change_qty(box_id: str, body: QtyRequest):
     doc = await get_box_or_404(box_id)
     user = body.user.strip()
     if body.role not in ("manager", "technician"):
         raise HTTPException(status_code=403, detail="دور غير صحيح")
+    # Every add / remove / edit needs the box code (number twice) or the master code.
+    if not await code_ok(doc, body.code):
+        raise HTTPException(status_code=403, detail="الرمز خطأ")
 
     idx = next((i for i, m in enumerate(doc.materials) if m.name == body.material), None)
     if idx is None:

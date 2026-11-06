@@ -1,14 +1,15 @@
 // Box detail: ALL materials (zero qty shown in red "خلص - 0"), quick +/-
-// buttons, manager-only manual edit. Technicians open their chosen box directly.
+// buttons, manager-only manual edit. Anyone can view; any add / remove / edit
+// needs the box code (box number twice) or the manager master code.
 
-import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
-import { api, qk } from "@/src/api";
+import { api, ApiError, qk } from "@/src/api";
 import type { MaterialItem } from "@/src/api";
 import { Icon } from "@/src/components/icon";
 import { MaterialRow } from "@/src/components/material-row";
@@ -16,10 +17,25 @@ import { Screen, AppHeader } from "@/src/components/screen";
 import { Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
-import { useUser } from "@/src/user";
+import { codeCache, useUser } from "@/src/user";
+
+const CODE_HINT = "الرمز هو رقم البوكس مرتين";
+const WRONG_CODE = "الرمز خطأ";
 
 const useStyles = makeStyles((colors) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  lockBanner: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  lockBannerText: { flex: 1 },
+  lockTitle: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 14 },
+  lockHint: { ...rtlText, color: colors.onSurfaceTertiary, fontFamily: "Almarai", fontSize: 12, marginTop: 2 },
   totalChip: {
     backgroundColor: colors.surfaceTertiary,
     borderRadius: 999,
@@ -65,6 +81,13 @@ export default function BoxDetail() {
   const [editValue, setEditValue] = useState("");
   const [editError, setEditError] = useState("");
 
+  // Code unlock: entered once per box per session (cleared on logout).
+  const [unlockCode, setUnlockCode] = useState(() => codeCache.get(id) ?? "");
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const pendingAction = useRef<((code: string) => void) | null>(null);
+
   const isManager = user?.role === "manager";
 
   const detailQuery = useQuery({
@@ -74,8 +97,39 @@ export default function BoxDetail() {
     retry: false,
   });
 
+  function lock() {
+    codeCache.delete(id);
+    setUnlockCode("");
+  }
+
+  // Run `action` with a valid code, asking for it first if the box is locked.
+  function withCode(action: (code: string) => void) {
+    if (unlockCode) {
+      action(unlockCode);
+      return;
+    }
+    pendingAction.current = action;
+    setCodeInput("");
+    setCodeError("");
+    setCodeOpen(true);
+  }
+
+  const verifyMut = useMutation({
+    mutationFn: (code: string) => api.verifyCode(id, code),
+    onSuccess: (_res, code) => {
+      codeCache.set(id, code);
+      setUnlockCode(code);
+      setCodeOpen(false);
+      const action = pendingAction.current;
+      pendingAction.current = null;
+      // iOS can't present a new Modal while the code sheet is still dismissing.
+      setTimeout(() => action?.(code), Platform.OS === "ios" ? 450 : 0);
+    },
+    onError: (e: Error) => setCodeError(e instanceof ApiError && e.status === 403 ? WRONG_CODE : e.message),
+  });
+
   const qtyMut = useMutation({
-    mutationFn: (vars: { material: string; action: "inc" | "dec" | "set"; value: number }) =>
+    mutationFn: (vars: { material: string; action: "inc" | "dec" | "set"; value: number; code: string }) =>
       api.changeQty(id, { ...vars, user: user!.name, role: user!.role }),
     onSuccess: (res, vars) => {
       queryClient.invalidateQueries({ queryKey: ["box", id] });
@@ -84,18 +138,28 @@ export default function BoxDetail() {
       if (res.changed && vars.action === "set") toast.show("تم تحديث الكمية", "success");
     },
     onError: (e: Error, vars) => {
-      if (vars.action !== "set") toast.show(e.message, "error");
+      const wrong = e instanceof ApiError && e.status === 403;
+      if (wrong) lock();
+      if (vars.action !== "set") toast.show(wrong ? WRONG_CODE : e.message, "error");
     },
   });
 
   function inc(material: MaterialItem) {
     Haptics.selectionAsync().catch(() => {});
-    qtyMut.mutate({ material: material.name, action: "inc", value: 1 });
+    withCode((code) => qtyMut.mutate({ material: material.name, action: "inc", value: 1, code }));
   }
 
   function dec(material: MaterialItem) {
     Haptics.selectionAsync().catch(() => {});
-    qtyMut.mutate({ material: material.name, action: "dec", value: 1 });
+    withCode((code) => qtyMut.mutate({ material: material.name, action: "dec", value: 1, code }));
+  }
+
+  function openEdit(material: MaterialItem) {
+    withCode(() => {
+      setEditing(material);
+      setEditValue(String(material.qty));
+      setEditError("");
+    });
   }
 
   function saveEdit() {
@@ -106,10 +170,10 @@ export default function BoxDetail() {
     }
     setEditError("");
     qtyMut.mutate(
-      { material: editing!.name, action: "set", value },
+      { material: editing!.name, action: "set", value, code: unlockCode },
       {
         onSuccess: () => setEditing(null),
-        onError: (e: Error) => setEditError(e.message),
+        onError: (e: Error) => setEditError(e instanceof ApiError && e.status === 403 ? WRONG_CODE : e.message),
       },
     );
   }
@@ -141,6 +205,21 @@ export default function BoxDetail() {
           keyExtractor={(m) => m.name}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: insets.bottom + spacing.xl }}
+          ListHeaderComponent={
+            <View style={styles.lockBanner} testID="box-lock-banner">
+              <Icon
+                name={unlockCode ? "lock-open" : "lock-closed"}
+                size={20}
+                color={unlockCode ? colors.successText : colors.onSurfaceTertiary}
+              />
+              <View style={styles.lockBannerText}>
+                <Text style={styles.lockTitle} testID="box-lock-status">
+                  {unlockCode ? "مفتوح للتعديل" : "للعرض فقط — أدخل الرمز للتعديل"}
+                </Text>
+                <Text style={styles.lockHint} testID="box-code-hint">{CODE_HINT}</Text>
+              </View>
+            </View>
+          }
           renderItem={({ item, index }) => (
             <MaterialRow
               index={index}
@@ -149,11 +228,7 @@ export default function BoxDetail() {
               canEdit={!!isManager}
               onInc={() => inc(item)}
               onDec={() => dec(item)}
-              onEdit={() => {
-                setEditing(item);
-                setEditValue(String(item.qty));
-                setEditError("");
-              }}
+              onEdit={() => openEdit(item)}
             />
           )}
         />
@@ -162,6 +237,46 @@ export default function BoxDetail() {
           <ActivityIndicator size="large" color={colors.brandSecondary} />
         </View>
       )}
+
+      <Sheet
+        visible={codeOpen}
+        onClose={() => {
+          pendingAction.current = null;
+          setCodeOpen(false);
+        }}
+        title={`رمز ${detail?.name ?? "الصندوق"}`}
+      >
+        <Text style={styles.sheetHint} testID="code-sheet-hint">{CODE_HINT}</Text>
+        <TextInput
+          testID="box-code-input"
+          style={styles.bigInput}
+          value={codeInput}
+          onChangeText={(t) => {
+            setCodeInput(t);
+            setCodeError("");
+          }}
+          secureTextEntry
+          keyboardType="number-pad"
+          maxLength={12}
+          autoFocus
+          placeholder="••••"
+          placeholderTextColor={colors.muted}
+          onSubmitEditing={() => codeInput && verifyMut.mutate(codeInput.trim())}
+        />
+        {codeError ? <Text style={styles.error} testID="box-code-error">{codeError}</Text> : null}
+        <Pressable
+          testID="box-code-submit-button"
+          style={styles.primaryBtn}
+          onPress={() => (codeInput ? verifyMut.mutate(codeInput.trim()) : setCodeError(WRONG_CODE))}
+          disabled={verifyMut.isPending}
+        >
+          {verifyMut.isPending ? (
+            <ActivityIndicator color={colors.onBrandPrimary} />
+          ) : (
+            <Text style={styles.primaryBtnText}>تأكيد</Text>
+          )}
+        </Pressable>
+      </Sheet>
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={`تعديل كمية ${editing?.name ?? ""}`}>
         <Text style={styles.sheetHint}>الكمية الحالية: {editing?.qty ?? 0}</Text>

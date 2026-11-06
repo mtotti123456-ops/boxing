@@ -23,6 +23,7 @@ Arabic (RTL) mobile app "Box Manager" for managing internet box inventory. Dark 
 - Fix (2026-06): fixed the blank white preview. The app no longer holds the splash screen at startup, no longer waits on fonts with an empty screen (it paints the dark background, and continues after a font error or a 4-second timeout). Data untouched.
 - Change (2026-06): technician names removed. Choosing فني lists the boxes; tapping one opens its materials page directly, with no box code. Technician actions show as "فني" in history. Manager login (1234) unchanged. The technician assignment list in Manage now does nothing.
 - Change (2026-06): fixed material spellings: نقه→دفعه, كلايجر→كلوجر, فيبرتك→فيرتكال, شطاطة→شناطه. Applied by a safe one-time step on server startup (boxes, materials list, history), so live data gets it too after publishing. "نقه 24F" was merged into the existing "دفعه 24F" (quantities added), so each box now has 14 materials.
+- Change (2026-06): box passcode lock. Each box's code is its number written twice (BOX29 = 2929, BOX4 = 44), set automatically on create and rename. The manager master code (starts as 9999, stored in the database, changeable in Manage) works on every box. Anyone can view materials; add, remove and edit need a code (wrong code shows "الرمز خطأ"). A box stays unlocked until logout. The hint "الرمز هو رقم البوكس مرتين" is shown on box cards, the box page and the code sheet.
 
 ## Backlog
 - P1: Delete or archive boxes and material types

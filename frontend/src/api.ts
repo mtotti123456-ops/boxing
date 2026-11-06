@@ -74,8 +74,17 @@ export const api = {
 
   changeQty: (
     id: string,
-    body: { material: string; action: "inc" | "dec" | "set"; value: number; user: string; role: Role },
+    body: { material: string; action: "inc" | "dec" | "set"; value: number; user: string; role: Role; code: string },
   ) => request<{ changed: boolean; qty: number; total: number }>(`/boxes/${id}/qty`, { method: "POST", body: JSON.stringify(body) }),
+
+  verifyCode: (id: string, code: string) =>
+    request<{ ok: boolean }>(`/boxes/${id}/verify-code`, { method: "POST", body: JSON.stringify({ code }) }),
+
+  changeMasterCode: (current: string, next: string) =>
+    request<{ ok: boolean }>("/settings/master-code?role=manager", {
+      method: "PUT",
+      body: JSON.stringify({ current, new: next }),
+    }),
 
   history: (boxName: string) =>
     request<HistoryEntry[]>(`/history?role=manager&box_name=${encodeURIComponent(boxName)}`),
@@ -87,10 +96,10 @@ export const api = {
   createMaterial: (name: string) =>
     request<{ ok: boolean }>("/materials", { method: "POST", body: JSON.stringify({ name }) }),
 
-  createBox: (body: { name: string; code: string }) =>
+  createBox: (body: { name: string }) =>
     request<BoxSummary>("/boxes", { method: "POST", body: JSON.stringify(body) }),
 
-  updateBox: (id: string, body: { name?: string; code?: string; assigned?: string[] }) =>
+  updateBox: (id: string, body: { name?: string; assigned?: string[] }) =>
     request<BoxSummary>(`/boxes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
 };
 

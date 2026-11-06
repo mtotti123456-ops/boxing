@@ -111,12 +111,14 @@ export default function ManageScreen() {
 
   const [addBoxOpen, setAddBoxOpen] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newCode, setNewCode] = useState("");
 
   const [editBox, setEditBox] = useState<BoxSummary | null>(null);
   const [editName, setEditName] = useState("");
-  const [editCode, setEditCode] = useState("");
   const [editAssigned, setEditAssigned] = useState<string[]>([]);
+
+  const [masterOpen, setMasterOpen] = useState(false);
+  const [masterCurrent, setMasterCurrent] = useState("");
+  const [masterNew, setMasterNew] = useState("");
 
   const [addMatOpen, setAddMatOpen] = useState(false);
   const [matName, setMatName] = useState("");
@@ -132,19 +134,18 @@ export default function ManageScreen() {
   }
 
   const createBoxMut = useMutation({
-    mutationFn: () => api.createBox({ name: newName, code: newCode }),
+    mutationFn: () => api.createBox({ name: newName }),
     onSuccess: () => {
       refreshLists();
       setAddBoxOpen(false);
       setNewName("");
-      setNewCode("");
       toast.show("تمت إضافة الصندوق", "success");
     },
     onError: (e: Error) => setSheetError(e.message),
   });
 
   const updateBoxMut = useMutation({
-    mutationFn: () => api.updateBox(editBox!.id, { name: editName, code: editCode, assigned: editAssigned }),
+    mutationFn: () => api.updateBox(editBox!.id, { name: editName, assigned: editAssigned }),
     onSuccess: () => {
       refreshLists();
       setEditBox(null);
@@ -164,6 +165,17 @@ export default function ManageScreen() {
     onError: (e: Error) => setSheetError(e.message),
   });
 
+  const masterMut = useMutation({
+    mutationFn: () => api.changeMasterCode(masterCurrent, masterNew),
+    onSuccess: () => {
+      setMasterOpen(false);
+      setMasterCurrent("");
+      setMasterNew("");
+      toast.show("تم تغيير الرمز الرئيسي", "success");
+    },
+    onError: (e: Error) => setSheetError(e.message),
+  });
+
   if (!ready) return null;
   if (!user || user.role !== "manager") return <Redirect href="/" />;
 
@@ -173,7 +185,6 @@ export default function ManageScreen() {
   function openEdit(box: BoxSummary) {
     setEditBox(box);
     setEditName(box.name);
-    setEditCode(box.code);
     setEditAssigned([...box.assigned]);
     setSheetError("");
   }
@@ -203,6 +214,26 @@ export default function ManageScreen() {
             <Text style={[styles.actionBtnText, styles.actionBtnTextSecondary]}>إضافة مادة</Text>
           </Pressable>
         </View>
+
+        <Pressable
+          testID="master-code-button"
+          style={styles.boxRow}
+          onPress={() => {
+            setSheetError("");
+            setMasterCurrent("");
+            setMasterNew("");
+            setMasterOpen(true);
+          }}
+        >
+          <View style={[styles.iconWrap, { backgroundColor: colors.brandTertiary }]}>
+            <Icon name="key" size={20} color={colors.onBrandTertiary} />
+          </View>
+          <View style={styles.boxRowInfo}>
+            <Text style={styles.boxRowName}>الرمز الرئيسي للمدير</Text>
+            <Text style={styles.boxRowSub}>يفتح التعديل في كل الصناديق · اضغط للتغيير</Text>
+          </View>
+          <Icon name="pencil" size={18} color={colors.muted} />
+        </Pressable>
 
         <Text style={[styles.sectionTitle, styles.sectionGap]}>الصناديق ({boxes.length})</Text>
         {boxesQuery.isLoading ? (
@@ -247,16 +278,8 @@ export default function ManageScreen() {
           placeholderTextColor={colors.muted}
           autoCapitalize="characters"
         />
-        <Text style={styles.label}>الرمز (اختياري)</Text>
-        <TextInput
-          testID="box-code-input"
-          style={styles.input}
-          value={newCode}
-          onChangeText={setNewCode}
-          placeholder="مثال: 33"
-          placeholderTextColor={colors.muted}
-          keyboardType="number-pad"
-        />
+        <Text style={styles.boxRowSub}>الرمز يُنشأ تلقائياً: رقم البوكس مرتين (مثال: BOX33 ← 3333)</Text>
+        <View style={{ height: 12 }} />
         {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="box-create-button" style={styles.primaryBtn} onPress={() => createBoxMut.mutate()} disabled={createBoxMut.isPending}>
           <Text style={styles.primaryBtnText}>إضافة</Text>
@@ -266,8 +289,10 @@ export default function ManageScreen() {
       <Sheet visible={!!editBox} onClose={() => setEditBox(null)} title={`تعديل ${editBox?.name ?? ""}`}>
         <Text style={styles.label}>اسم الصندوق</Text>
         <TextInput testID="box-edit-name-input" style={styles.input} value={editName} onChangeText={setEditName} autoCapitalize="characters" />
-        <Text style={styles.label}>الرمز</Text>
-        <TextInput testID="box-edit-code-input" style={styles.input} value={editCode} onChangeText={setEditCode} />
+        <Text style={styles.label}>الرمز (تلقائي)</Text>
+        <Text style={[styles.boxRowName, { marginBottom: 12 }]} testID="box-edit-auto-code">
+          {editName.replace(/\D/g, "") ? editName.replace(/\D/g, "").repeat(2) : editBox?.code}
+        </Text>
         <Text style={styles.label}>الفنيين المخصصين</Text>
         {technicians.map((t, i) => {
           const checked = editAssigned.includes(t);
@@ -306,6 +331,32 @@ export default function ManageScreen() {
         {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="material-create-button" style={styles.primaryBtn} onPress={() => createMatMut.mutate()} disabled={createMatMut.isPending}>
           <Text style={styles.primaryBtnText}>إضافة</Text>
+        </Pressable>
+      </Sheet>
+
+      <Sheet visible={masterOpen} onClose={() => setMasterOpen(false)} title="تغيير الرمز الرئيسي">
+        <Text style={styles.label}>الرمز الحالي</Text>
+        <TextInput
+          testID="master-current-input"
+          style={styles.input}
+          value={masterCurrent}
+          onChangeText={setMasterCurrent}
+          keyboardType="number-pad"
+          secureTextEntry
+          maxLength={8}
+        />
+        <Text style={styles.label}>الرمز الجديد (4 إلى 8 أرقام)</Text>
+        <TextInput
+          testID="master-new-input"
+          style={styles.input}
+          value={masterNew}
+          onChangeText={setMasterNew}
+          keyboardType="number-pad"
+          maxLength={8}
+        />
+        {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
+        <Pressable testID="master-save-button" style={styles.primaryBtn} onPress={() => masterMut.mutate()} disabled={masterMut.isPending}>
+          <Text style={styles.primaryBtnText}>حفظ</Text>
         </Pressable>
       </Sheet>
     </Screen>

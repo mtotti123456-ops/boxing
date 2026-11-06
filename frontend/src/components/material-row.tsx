@@ -35,8 +35,9 @@ const useStyles = makeStyles((colors) => ({
   qty: { fontFamily: "Almarai-ExtraBold", fontSize: 30, color: colors.successText },
   qtyZero: { ...rtlText, fontFamily: "Almarai-ExtraBold", fontSize: 18, color: colors.errorText },
   actions: { flexDirection: "row-reverse", gap: 8 },
-  btn: { flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  btnEdit: { flex: 0, width: 56 },
+  btn: { height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  btnGrow: { flex: 1 },
+  btnEdit: { width: 56, flexShrink: 0 },
   btnDisabled: { opacity: 0.5 },
   btnDec: { backgroundColor: colors.surfaceTertiary },
   btnInc: { backgroundColor: colors.brandPrimary },
@@ -69,7 +70,7 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
           accessibilityLabel={`أضف ${material.name}`}
           onPress={onInc}
           disabled={busy}
-          style={[styles.btn, styles.btnInc, busy && styles.btnDisabled]}
+          style={[styles.btn, styles.btnGrow, styles.btnInc, busy && styles.btnDisabled]}
         >
           <Icon name="add" size={26} color={colors.onBrandPrimary} />
         </Pressable>
@@ -78,7 +79,7 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
           accessibilityLabel={`أنقص ${material.name}`}
           onPress={onDec}
           disabled={busy}
-          style={[styles.btn, styles.btnDec, busy && styles.btnDisabled]}
+          style={[styles.btn, styles.btnGrow, styles.btnDec, busy && styles.btnDisabled]}
         >
           <Icon name="remove" size={26} color={colors.onSurface} />
         </Pressable>
@@ -90,7 +91,7 @@ export function MaterialRow({ index, material, busy, canEdit, onInc, onDec, onEd
             disabled={busy}
             style={[styles.btn, styles.btnDec, styles.btnEdit, busy && styles.btnDisabled]}
           >
-            <Icon name="pencil" size={20} color={colors.onSurfaceTertiary} />
+            <Icon name="pencil" size={20} color={colors.onSurface} />
           </Pressable>
         ) : null}
       </View>

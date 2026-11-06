@@ -64,7 +64,7 @@ def test_tech_detail_no_code(s, boxes, name, total):
     assert d["name"] == name and d["total"] == total
     assert "_id" not in d
     if name == "BOX11":
-        assert len(d["materials"]) == 15
+        assert len(d["materials"]) == 14  # نقه 24F merged into دفعه 24F
 
 
 # Role gates
@@ -89,8 +89,8 @@ def test_tech_qty_roundtrip(s, boxes):
     d = s.get(f"{BASE_URL}/api/boxes/{bid}", params={"role": "technician"}, timeout=20).json()
     m = next(x for x in d["materials"] if x["qty"] > 0)
     before = m["qty"]
-    r1 = s.post(f"{BASE_URL}/api/boxes/{bid}/qty", json={"material": m["name"], "action": "inc", "value": 1, "user": "فني", "role": "technician"}, timeout=20)
-    r2 = s.post(f"{BASE_URL}/api/boxes/{bid}/qty", json={"material": m["name"], "action": "dec", "value": 1, "user": "فني", "role": "technician"}, timeout=20)
+    r1 = s.post(f"{BASE_URL}/api/boxes/{bid}/qty", json={"material": m["name"], "action": "inc", "value": 1, "user": "فني", "role": "technician", "code": "9999"}, timeout=20)
+    r2 = s.post(f"{BASE_URL}/api/boxes/{bid}/qty", json={"material": m["name"], "action": "dec", "value": 1, "user": "فني", "role": "technician", "code": "9999"}, timeout=20)
     assert r1.status_code == 200 and r1.json()["qty"] == before + 1
     assert r2.status_code == 200 and r2.json()["qty"] == before
     h = s.get(f"{BASE_URL}/api/history", params={"role": "manager", "box_name": "BOX11", "limit": 2}, timeout=20).json()
