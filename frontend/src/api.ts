@@ -9,7 +9,6 @@ export type MaterialItem = { name: string; qty: number; note: string };
 export type BoxSummary = {
   id: string;
   name: string;
-  code: string;
   color: string;
   icon: string;
   assigned: string[];
@@ -79,6 +78,9 @@ export const api = {
 
   verifyCode: (id: string, code: string) =>
     request<{ ok: boolean }>(`/boxes/${id}/verify-code`, { method: "POST", body: JSON.stringify({ code }) }),
+
+  verifyMaster: (code: string) =>
+    request<{ ok: boolean }>("/auth/master", { method: "POST", body: JSON.stringify({ code }) }),
 
   changeMasterCode: (current: string, next: string) =>
     request<{ ok: boolean }>("/settings/master-code?role=manager", {

@@ -1,4 +1,4 @@
-// Manager-only management screen: add box, edit box (name / code / assigned
+// Manager-only management screen: add box, edit box (name / assigned
 // technicians), add a new material type.
 
 import { useState } from "react";
@@ -97,7 +97,7 @@ export default function ManageScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, ready } = useUser();
+  const { user, ready, masterCode, enterManagerMode } = useUser();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -168,6 +168,7 @@ export default function ManageScreen() {
   const masterMut = useMutation({
     mutationFn: () => api.changeMasterCode(masterCurrent, masterNew),
     onSuccess: () => {
+      if (masterCode) enterManagerMode(masterNew.trim());
       setMasterOpen(false);
       setMasterCurrent("");
       setMasterNew("");
@@ -191,7 +192,7 @@ export default function ManageScreen() {
 
   return (
     <Screen>
-      <AppHeader title="الإدارة" subtitle="أضف صناديق، عدّل الرموز وخصّص الفنيين" onBack={() => router.back()} />
+      <AppHeader title="الإدارة" subtitle="أضف صناديق ومواد وغيّر الرمز الرئيسي" onBack={() => router.back()} />
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl }]} showsVerticalScrollIndicator={false}>
         <View style={styles.actionRow}>
@@ -248,9 +249,7 @@ export default function ManageScreen() {
               </View>
               <View style={styles.boxRowInfo}>
                 <Text style={styles.boxRowName}>{box.name}</Text>
-                <Text style={styles.boxRowSub}>
-                  كود {box.code} · {box.assigned.length} فني
-                </Text>
+                <Text style={styles.boxRowSub}>{box.assigned.length} فني</Text>
               </View>
               <Icon name="pencil" size={18} color={colors.muted} />
             </Pressable>
@@ -278,7 +277,7 @@ export default function ManageScreen() {
           placeholderTextColor={colors.muted}
           autoCapitalize="characters"
         />
-        <Text style={styles.boxRowSub}>الرمز يُنشأ تلقائياً: رقم البوكس مرتين (مثال: BOX33 ← 3333)</Text>
+        <Text style={styles.boxRowSub}>رمز الصندوق يُنشأ تلقائياً ولا يظهر في التطبيق</Text>
         <View style={{ height: 12 }} />
         {sheetError ? <Text style={styles.error} testID="sheet-error">{sheetError}</Text> : null}
         <Pressable testID="box-create-button" style={styles.primaryBtn} onPress={() => createBoxMut.mutate()} disabled={createBoxMut.isPending}>
@@ -289,10 +288,6 @@ export default function ManageScreen() {
       <Sheet visible={!!editBox} onClose={() => setEditBox(null)} title={`تعديل ${editBox?.name ?? ""}`}>
         <Text style={styles.label}>اسم الصندوق</Text>
         <TextInput testID="box-edit-name-input" style={styles.input} value={editName} onChangeText={setEditName} autoCapitalize="characters" />
-        <Text style={styles.label}>الرمز (تلقائي)</Text>
-        <Text style={[styles.boxRowName, { marginBottom: 12 }]} testID="box-edit-auto-code">
-          {editName.replace(/\D/g, "") ? editName.replace(/\D/g, "").repeat(2) : editBox?.code}
-        </Text>
         <Text style={styles.label}>الفنيين المخصصين</Text>
         {technicians.map((t, i) => {
           const checked = editAssigned.includes(t);

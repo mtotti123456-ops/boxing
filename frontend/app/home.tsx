@@ -1,15 +1,17 @@
 // Main screen: grid of box cards (role-filtered). Manager gets a toolbar
 // (search / history / manage). Pull-to-refresh, loading and empty states.
 
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import { Redirect, router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, qk } from "@/src/api";
+import { api, ApiError, qk } from "@/src/api";
 import { BoxCard } from "@/src/components/box-card";
 import { Icon } from "@/src/components/icon";
 import { Screen } from "@/src/components/screen";
+import { Sheet } from "@/src/components/sheet";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
 import { useUser } from "@/src/user";
 
@@ -57,6 +59,48 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
   },
   emptyText: { ...rtlText, color: colors.muted, fontFamily: "Almarai-Bold", fontSize: 15 },
+  managerBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    height: 44,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  managerBtnText: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 13 },
+  badge: {
+    alignSelf: "flex-end",
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 6,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: colors.brandPrimary,
+  },
+  badgeText: { ...rtlText, color: colors.onBrandPrimary, fontFamily: "Almarai-Bold", fontSize: 12 },
+  sheetHint: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 13, marginBottom: 12 },
+  codeInput: {
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceTertiary,
+    color: colors.onSurface,
+    fontFamily: "Almarai-ExtraBold",
+    fontSize: 22,
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  error: { ...rtlText, color: colors.errorText, fontFamily: "Almarai-Bold", fontSize: 14, marginBottom: 10, textAlign: "center" },
+  primaryBtn: {
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: { color: colors.onBrandPrimary, fontFamily: "Almarai-ExtraBold", fontSize: 18 },
 }));
 
 function ToolBtn({ testID, icon, label, onPress }: { testID: string; icon: string; label: string; onPress: () => void }) {
@@ -74,7 +118,28 @@ export default function Home() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, ready, signOut } = useUser();
+  const { user, ready, signOut, masterCode, enterManagerMode, exitManagerMode } = useUser();
+  const [masterOpen, setMasterOpen] = useState(false);
+  const [masterInput, setMasterInput] = useState("");
+  const [masterError, setMasterError] = useState("");
+
+  const masterMut = useMutation({
+    mutationFn: (code: string) => api.verifyMaster(code),
+    onSuccess: (_res, code) => {
+      enterManagerMode(code);
+      setMasterOpen(false);
+      setMasterInput("");
+    },
+    onError: (e: Error) => setMasterError(e instanceof ApiError && e.status === 403 ? "الرمز خطأ" : e.message),
+  });
+
+  function submitMaster() {
+    if (!masterInput.trim()) {
+      setMasterError("الرمز خطأ");
+      return;
+    }
+    masterMut.mutate(masterInput.trim());
+  }
 
   const boxesQuery = useQuery({
     queryKey: qk.boxes(user?.role ?? "technician", user?.name ?? ""),
@@ -100,7 +165,32 @@ export default function Home() {
           <View style={styles.titleBlock}>
             <Text style={styles.title}>الصناديق</Text>
             <Text style={styles.subtitle}>{isManager ? "إدارة كاملة لكل الصناديق" : "اختر الصندوق"}</Text>
+            {masterCode ? (
+              <View style={styles.badge} testID="manager-mode-badge">
+                <Icon name="shield-checkmark" size={13} color={colors.onBrandPrimary} />
+                <Text style={styles.badgeText}>وضع المدير</Text>
+              </View>
+            ) : null}
           </View>
+          {masterCode ? (
+            <Pressable testID="exit-manager-button" style={styles.managerBtn} onPress={exitManagerMode}>
+              <Icon name="lock-closed" size={16} color={colors.errorText} />
+              <Text style={styles.managerBtnText}>خروج المدير</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              testID="enter-manager-button"
+              style={styles.managerBtn}
+              onPress={() => {
+                setMasterInput("");
+                setMasterError("");
+                setMasterOpen(true);
+              }}
+            >
+              <Icon name="lock-closed" size={16} color={colors.onSurface} />
+              <Text style={styles.managerBtnText}>دخول المدير</Text>
+            </Pressable>
+          )}
           <Pressable testID="logout-button" accessibilityLabel="تسجيل خروج" style={styles.iconBtn} onPress={logout}>
             <Icon name="log-out" size={22} color={colors.errorText} />
           </Pressable>
@@ -145,6 +235,34 @@ export default function Home() {
           renderItem={({ item }) => <BoxCard box={item} onPress={() => router.push(`/box/${item.id}`)} />}
         />
       )}
+
+      <Sheet visible={masterOpen} onClose={() => setMasterOpen(false)} title="دخول المدير">
+        <Text style={styles.sheetHint}>أدخل الرمز الرئيسي للمدير لفتح التعديل في كل الصناديق</Text>
+        <TextInput
+          testID="master-mode-input"
+          style={styles.codeInput}
+          value={masterInput}
+          onChangeText={(t) => {
+            setMasterInput(t);
+            setMasterError("");
+          }}
+          secureTextEntry
+          keyboardType="number-pad"
+          maxLength={8}
+          autoFocus
+          placeholder="••••"
+          placeholderTextColor={colors.muted}
+          onSubmitEditing={submitMaster}
+        />
+        {masterError ? <Text style={styles.error} testID="master-mode-error">{masterError}</Text> : null}
+        <Pressable testID="master-mode-submit-button" style={styles.primaryBtn} onPress={submitMaster} disabled={masterMut.isPending}>
+          {masterMut.isPending ? (
+            <ActivityIndicator color={colors.onBrandPrimary} />
+          ) : (
+            <Text style={styles.primaryBtnText}>دخول</Text>
+          )}
+        </Pressable>
+      </Sheet>
     </Screen>
   );
 }

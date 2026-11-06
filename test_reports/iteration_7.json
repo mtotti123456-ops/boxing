@@ -1,0 +1,36 @@
+{
+  "summary": "Tested hidden passcodes and the Manager Mode master login on backend and frontend (390x844). Backend: the new test_manager_mode_hidden_codes.py passes 14/14, and the full suite passes 53/53 when run serially. GET /api/boxes and /api/boxes/{id} have no 'code' field. Search, history, technicians and materials responses have no 'code' either. POST /api/auth/master returns 200 for 9999 and 403 'الرمز خطأ' for wrong codes. Quantity changes return 403 with no code, a wrong code or another box's code, and 200 with the box code or 9999. Frontend: no code text ('كود', the rule hint, 'الرمز:', 2929/1111/5454/1212/9999/4444) was found on the technician box list, technician home, manager home, box detail, code popup, master sheet, Manage screen, Manage edit sheet or master change sheet. Technician BOX29: view-only banner shown; wrong 1234 shows 'الرمز خطأ' and the total stays 360; 2929 applies +1, then -1 restores it. Manager Mode from a technician session: enter-manager-button is at the top (116x44); wrong 1111 shows 'الرمز خطأ' with no badge; 9999 shows the 'وضع المدير' badge, the 'خروج المدير' button and the search/history/manage toolbar. XOX54 and BOX11 show the banner 'وضع المدير — التعديل مفتوح'. +, - and edit work with no popup, and all values were restored. History lists the edits under user 'المدير'. Exit removes the badge and toolbar. BOX12 then asks for the code and 1212 works (restored). XOX54 is locked again after exit. PIN manager login (1234) works; it is not Manager Mode, so it still asks for codes. Master code change 9999→8888 worked (8888=200, 9999=403) and was changed back to 9999 (now 200). Final data: 9 boxes with the expected totals (sum 909), master code 9999. No test boxes were created. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/master, POST /api/boxes/{id}/verify-code", "issue": "No rate limit or lockout on wrong codes. The 4-digit master code (10k combinations) can be brute-forced quickly, and that unlocks every box."},
+      {"endpoint": "all role-gated endpoints", "issue": "Role comes from client query/body params (role defaults to 'manager' on several GETs), so anyone can call manager endpoints directly. This was already the case before this change; the qty endpoints are still protected by the code check."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Manage", "issues": ["Header subtitle still says 'أضف صناديق، عدّل الرموز وخصّص الفنيين' (edit the codes), but box codes can no longer be edited or seen. Suggest 'أضف صناديق وخصّص الفنيين'."]},
+      {"screen": "History", "issues": ["The box filter chip row is partly clipped under the header at 390px width (top of the chips is cut off)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_manager_mode_hidden_codes.py", "/app/test_reports/pytest/pytest_results_iter7.xml"],
+  "action_items": [
+    "Optional: add attempt limiting or lockout on /api/auth/master and /verify-code.",
+    "Optional: update the Manage subtitle so it no longer mentions editing codes.",
+    "Optional: fix the clipped filter chips on the History screen."
+  ],
+  "critical_code_review_comments": [
+    "user.tsx: masterCode is kept in memory only and cleared on signOut, so Manager Mode ends on refresh or restart, as intended. manage.tsx updates masterCode after a master code change, so the session code does not go stale.",
+    "box/[id].tsx lock(): a 403 while in Manager Mode silently exits Manager Mode. This is acceptable, but a toast saying Manager Mode ended would be clearer.",
+    "Running the test suite with xdist (-n auto in pytest.ini) can race the data totals checks against the qty roundtrip tests. Run with -n 0 for reliable totals assertions."
+  ],
+  "updated_files": ["/app/backend/tests/test_manager_mode_hidden_codes.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Quantities changed during tests were all restored. Master code was changed 9999→8888→9999.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Box codes = number twice (hidden in UI), master 9999, manager PIN 1234. Technician login goes to /box/{id} via replace, so use the header-back-button to reach /home; browser back leaves the app. Material index 1 is 'شريطي 8M'. Expected totals: BOX4 12, BOX11 27, BOX12 44, BOX13 9, BOX14 12, BOX25 18, BOX29 360, BOX30 31, XOX54 396."
+}

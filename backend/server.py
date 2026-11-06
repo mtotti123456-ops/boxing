@@ -251,7 +251,7 @@ def box_out(doc: BoxDocument) -> dict:
     return {
         "id": doc.id,
         "name": doc.name,
-        "code": doc.code,
+        # Passcodes are never sent to the app.
         "color": doc.color,
         "icon": doc.icon,
         "assigned": doc.assigned,
@@ -490,6 +490,14 @@ async def box_detail(box_id: str, role: str = "manager", name: str = "", code: s
     if role not in ("manager", "technician"):
         raise HTTPException(status_code=403, detail="دور غير صحيح")
     return box_detail_out(doc)
+
+
+@api_router.post("/auth/master")
+async def verify_master(body: VerifyCodeRequest):
+    """Manager Mode: the master code unlocks editing of every box for the session."""
+    if not code_matches(body.code.strip(), await get_master_code()):
+        raise HTTPException(status_code=403, detail="الرمز خطأ")
+    return {"ok": True, "name": "المدير", "role": "manager"}
 
 
 @api_router.post("/boxes/{box_id}/verify-code")

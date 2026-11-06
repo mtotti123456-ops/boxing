@@ -50,9 +50,11 @@ def qty(s, bid, mat, action, value=1, code=None):
 
 # --- Codes & totals
 def test_codes_and_totals(boxes):
+    db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
     for name, (code, total) in EXPECTED.items():
         assert name in boxes, name
-        assert boxes[name]["code"] == code, (name, boxes[name]["code"])
+        assert "code" not in boxes[name], "passcodes must never be sent to the app"
+        assert db.boxes.find_one({"name": name})["code"] == code, name
         assert boxes[name]["total"] == total, (name, boxes[name]["total"])
 
 
@@ -138,10 +140,11 @@ def test_create_and_rename_auto_code(s):
         r = s.post(f"{API}/boxes", json={"name": "BOX77"})
         assert r.status_code == 200, r.text
         b = r.json()
-        assert b["code"] == "7777"
+        assert "code" not in b
+        assert db.boxes.find_one({"name": "BOX77"})["code"] == "7777"
         assert b["id"], "POST /boxes must return the new id"
         r = s.patch(f"{API}/boxes/{b['id']}", json={"name": "BOX78"})
-        assert r.status_code == 200 and r.json()["code"] == "7878"
+        assert r.status_code == 200 and db.boxes.find_one({"name": "BOX78"})["code"] == "7878"
         assert s.post(f"{API}/boxes/{b['id']}/verify-code", json={"code": "7878"}).status_code == 200
         assert s.post(f"{API}/boxes/{b['id']}/verify-code", json={"code": "7777"}).status_code == 403
     finally:

@@ -16,7 +16,7 @@ import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
 import { useUser } from "@/src/user";
 
 const useStyles = makeStyles((colors) => ({
-  chips: { paddingVertical: spacing.md },
+  chips: { flexGrow: 0, flexShrink: 0, height: 56 },
   chip: {
     height: 36,
     borderRadius: 999,
@@ -111,7 +111,7 @@ export default function HistoryScreen() {
         onContentSizeChange={() => chipsRef.current?.scrollToEnd({ animated: false })}
         showsHorizontalScrollIndicator={false}
         style={styles.chips}
-        contentContainerStyle={{ flexDirection: "row-reverse", gap: spacing.sm, paddingHorizontal: spacing.lg }}
+        contentContainerStyle={{ flexDirection: "row-reverse", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg }}
       >
         {[
           { name: "", label: "الكل" },

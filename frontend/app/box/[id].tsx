@@ -1,6 +1,6 @@
 // Box detail: ALL materials (zero qty shown in red "خلص - 0"), quick +/-
 // buttons, manager-only manual edit. Anyone can view; any add / remove / edit
-// needs the box code (box number twice) or the manager master code.
+// needs the box passcode, unless Manager Mode is on. Passcodes are never shown.
 
 import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, Text, TextInput, View } from "react-native";
@@ -19,7 +19,7 @@ import { useToast } from "@/src/components/toast";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
 import { codeCache, useUser } from "@/src/user";
 
-const CODE_HINT = "الرمز هو رقم البوكس مرتين";
+const CODE_PROMPT = "أدخل رمز الصندوق للتعديل";
 const WRONG_CODE = "الرمز خطأ";
 
 const useStyles = makeStyles((colors) => ({
@@ -35,7 +35,6 @@ const useStyles = makeStyles((colors) => ({
   },
   lockBannerText: { flex: 1 },
   lockTitle: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 14 },
-  lockHint: { ...rtlText, color: colors.onSurfaceTertiary, fontFamily: "Almarai", fontSize: 12, marginTop: 2 },
   totalChip: {
     backgroundColor: colors.surfaceTertiary,
     borderRadius: 999,
@@ -73,7 +72,7 @@ export default function BoxDetail() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, ready } = useUser();
+  const { user, ready, masterCode, exitManagerMode } = useUser();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -100,12 +99,16 @@ export default function BoxDetail() {
   function lock() {
     codeCache.delete(id);
     setUnlockCode("");
+    if (masterCode) exitManagerMode();
   }
+
+  // Manager Mode needs no code; otherwise the box code is asked once per box.
+  const activeCode = masterCode || unlockCode;
 
   // Run `action` with a valid code, asking for it first if the box is locked.
   function withCode(action: (code: string) => void) {
-    if (unlockCode) {
-      action(unlockCode);
+    if (activeCode) {
+      action(activeCode);
       return;
     }
     pendingAction.current = action;
@@ -170,7 +173,7 @@ export default function BoxDetail() {
     }
     setEditError("");
     qtyMut.mutate(
-      { material: editing!.name, action: "set", value, code: unlockCode },
+      { material: editing!.name, action: "set", value, code: activeCode },
       {
         onSuccess: () => setEditing(null),
         onError: (e: Error) => setEditError(e instanceof ApiError && e.status === 403 ? WRONG_CODE : e.message),
@@ -187,7 +190,6 @@ export default function BoxDetail() {
     <Screen>
       <AppHeader
         title={detail?.name ?? "الصندوق"}
-        subtitle={detail ? `الرمز: ${detail.code}` : undefined}
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
         right={
           detail ? (
@@ -208,15 +210,14 @@ export default function BoxDetail() {
           ListHeaderComponent={
             <View style={styles.lockBanner} testID="box-lock-banner">
               <Icon
-                name={unlockCode ? "lock-open" : "lock-closed"}
+                name={activeCode ? "lock-open" : "lock-closed"}
                 size={20}
-                color={unlockCode ? colors.successText : colors.onSurfaceTertiary}
+                color={activeCode ? colors.successText : colors.onSurfaceTertiary}
               />
               <View style={styles.lockBannerText}>
                 <Text style={styles.lockTitle} testID="box-lock-status">
-                  {unlockCode ? "مفتوح للتعديل" : "للعرض فقط — أدخل الرمز للتعديل"}
+                  {masterCode ? "وضع المدير — التعديل مفتوح" : unlockCode ? "مفتوح للتعديل" : "للعرض فقط — أدخل الرمز للتعديل"}
                 </Text>
-                <Text style={styles.lockHint} testID="box-code-hint">{CODE_HINT}</Text>
               </View>
             </View>
           }
@@ -246,7 +247,7 @@ export default function BoxDetail() {
         }}
         title={`رمز ${detail?.name ?? "الصندوق"}`}
       >
-        <Text style={styles.sheetHint} testID="code-sheet-hint">{CODE_HINT}</Text>
+        <Text style={styles.sheetHint} testID="code-sheet-hint">{CODE_PROMPT}</Text>
         <TextInput
           testID="box-code-input"
           style={styles.bigInput}
