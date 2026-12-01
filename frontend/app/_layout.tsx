@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import "@/src/touch-error-filter";
+import { useCallback, useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { LogBox, StyleSheet, View } from "react-native";
@@ -11,6 +12,7 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { queryClient } from "@/src/query-client";
 import { ToastProvider } from "@/src/components/toast";
 import { UserProvider } from "@/src/user";
+import { Welcome } from "@/src/components/welcome";
 import { useTheme } from "@/src/theme";
 
 // Disable logbox errors etc so that users can see the app
@@ -29,6 +31,8 @@ export default function RootLayout() {
   // (falls back to the system font instead of a blank white screen).
   const [fontTimeout, setFontTimeout] = useState(false);
   const canRender = fontsLoaded || !!fontError || fontTimeout;
+  const [showWelcome, setShowWelcome] = useState(true);
+  const hideWelcome = useCallback(() => setShowWelcome(false), []);
 
   useEffect(() => {
     const t = setTimeout(() => setFontTimeout(true), 4000);
@@ -52,6 +56,7 @@ export default function RootLayout() {
                   <Icon name="cube" size={1} />
                 </View>
                 <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+                {showWelcome ? <Welcome onDone={hideWelcome} /> : null}
               </ToastProvider>
             </UserProvider>
           </KeyboardProvider>

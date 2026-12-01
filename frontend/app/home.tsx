@@ -1,8 +1,8 @@
 // Main screen: grid of box cards (role-filtered). Manager gets a toolbar
 // (search / history / manage). Pull-to-refresh, loading and empty states.
 
-import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { Redirect, router } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { BoxCard } from "@/src/components/box-card";
 import { Icon } from "@/src/components/icon";
 import { Screen } from "@/src/components/screen";
 import { Sheet } from "@/src/components/sheet";
+import { useToast } from "@/src/components/toast";
 import { makeStyles, rtlText, spacing, useTheme } from "@/src/theme";
 import { useUser } from "@/src/user";
 
@@ -35,8 +36,10 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  toolbar: { flexDirection: "row-reverse", gap: spacing.sm },
+  toolbarScroll: { flexGrow: 0 },
+  toolbar: { flexDirection: "row-reverse", gap: spacing.sm, flexGrow: 1 },
   toolBtn: {
+    flexShrink: 0,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
@@ -70,17 +73,18 @@ const useStyles = makeStyles((colors) => ({
   },
   managerBtnText: { ...rtlText, color: colors.onSurface, fontFamily: "Almarai-Bold", fontSize: 13 },
   badge: {
-    alignSelf: "flex-end",
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 4,
-    marginTop: 6,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
     backgroundColor: colors.brandPrimary,
   },
   badgeText: { ...rtlText, color: colors.onBrandPrimary, fontFamily: "Almarai-Bold", fontSize: 12 },
+  badgeRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, marginTop: 6 },
+  smallLink: { flexDirection: "row-reverse", alignItems: "center", gap: 4, paddingVertical: 4 },
+  smallLinkText: { ...rtlText, color: colors.onSurfaceTertiary, fontFamily: "Almarai-Bold", fontSize: 12 },
   sheetHint: { ...rtlText, color: colors.muted, fontFamily: "Almarai", fontSize: 13, marginBottom: 12 },
   codeInput: {
     height: 56,
@@ -120,8 +124,35 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { user, ready, signOut, masterCode, enterManagerMode, exitManagerMode } = useUser();
   const [masterOpen, setMasterOpen] = useState(false);
+  // RTL toolbar: start scrolled to the right edge so "احسب" is fully visible.
+  const toolbarRef = useRef<ScrollView>(null);
   const [masterInput, setMasterInput] = useState("");
   const [masterError, setMasterError] = useState("");
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [newCode, setNewCode] = useState("");
+  const [changeError, setChangeError] = useState("");
+  const toast = useToast();
+
+  // Optional, only inside Manager Mode: the current code is already known.
+  const changeMut = useMutation({
+    mutationFn: (next: string) => api.changeMasterCode(masterCode ?? "", next),
+    onSuccess: (_res, next) => {
+      enterManagerMode(next);
+      setChangeOpen(false);
+      setNewCode("");
+      toast.show("تم تغيير رمز المدير", "success");
+    },
+    onError: (e: Error) => setChangeError(e.message),
+  });
+
+  function submitChange() {
+    const next = newCode.trim();
+    if (!/^\d{4,8}$/.test(next)) {
+      setChangeError("الرمز يجب أن يكون من 4 إلى 8 أرقام");
+      return;
+    }
+    changeMut.mutate(next);
+  }
 
   const masterMut = useMutation({
     mutationFn: (code: string) => api.verifyMaster(code),
@@ -166,9 +197,24 @@ export default function Home() {
             <Text style={styles.title}>الصناديق</Text>
             <Text style={styles.subtitle}>{isManager ? "إدارة كاملة لكل الصناديق" : "اختر الصندوق"}</Text>
             {masterCode ? (
-              <View style={styles.badge} testID="manager-mode-badge">
-                <Icon name="shield-checkmark" size={13} color={colors.onBrandPrimary} />
-                <Text style={styles.badgeText}>وضع المدير</Text>
+              <View style={styles.badgeRow}>
+                <View style={styles.badge} testID="manager-mode-badge">
+                  <Icon name="shield-checkmark" size={13} color={colors.onBrandPrimary} />
+                  <Text style={styles.badgeText}>وضع المدير</Text>
+                </View>
+                <Pressable
+                  testID="change-master-code-button"
+                  style={styles.smallLink}
+                  hitSlop={8}
+                  onPress={() => {
+                    setNewCode("");
+                    setChangeError("");
+                    setChangeOpen(true);
+                  }}
+                >
+                  <Icon name="key" size={12} color={colors.onSurfaceTertiary} />
+                  <Text style={styles.smallLinkText}>تغيير رمز المدير</Text>
+                </Pressable>
               </View>
             ) : null}
           </View>
@@ -195,13 +241,23 @@ export default function Home() {
             <Icon name="log-out" size={22} color={colors.errorText} />
           </Pressable>
         </View>
-        {isManager ? (
-          <View style={styles.toolbar}>
-            <ToolBtn testID="home-search-button" icon="search" label="بحث" onPress={() => router.push("/search")} />
-            <ToolBtn testID="home-history-button" icon="document-text" label="السجل" onPress={() => router.push("/history")} />
-            <ToolBtn testID="home-manage-button" icon="settings" label="الإدارة" onPress={() => router.push("/manage")} />
-          </View>
-        ) : null}
+        <ScrollView
+          ref={toolbarRef}
+          horizontal
+          onContentSizeChange={() => toolbarRef.current?.scrollToEnd({ animated: false })}
+          showsHorizontalScrollIndicator={false}
+          style={styles.toolbarScroll}
+          contentContainerStyle={styles.toolbar}
+        >
+          <ToolBtn testID="home-calc-button" icon="calculator" label="احسب" onPress={() => router.push("/calc")} />
+          {isManager ? (
+            <>
+              <ToolBtn testID="home-search-button" icon="search" label="بحث" onPress={() => router.push("/search")} />
+              <ToolBtn testID="home-history-button" icon="document-text" label="السجل" onPress={() => router.push("/history")} />
+              <ToolBtn testID="home-manage-button" icon="settings" label="الإدارة" onPress={() => router.push("/manage")} />
+            </>
+          ) : null}
+        </ScrollView>
       </View>
 
       {boxesQuery.isLoading ? (
@@ -260,6 +316,31 @@ export default function Home() {
             <ActivityIndicator color={colors.onBrandPrimary} />
           ) : (
             <Text style={styles.primaryBtnText}>دخول</Text>
+          )}
+        </Pressable>
+      </Sheet>
+
+      <Sheet visible={changeOpen} onClose={() => setChangeOpen(false)} title="تغيير رمز المدير">
+        <Text style={styles.sheetHint}>أدخل الرمز الجديد (4 إلى 8 أرقام)</Text>
+        <TextInput
+          testID="new-master-code-input"
+          style={styles.codeInput}
+          value={newCode}
+          onChangeText={(t) => {
+            setNewCode(t);
+            setChangeError("");
+          }}
+          keyboardType="number-pad"
+          maxLength={8}
+          autoFocus
+          onSubmitEditing={submitChange}
+        />
+        {changeError ? <Text style={styles.error} testID="change-master-error">{changeError}</Text> : null}
+        <Pressable testID="change-master-save-button" style={styles.primaryBtn} onPress={submitChange} disabled={changeMut.isPending}>
+          {changeMut.isPending ? (
+            <ActivityIndicator color={colors.onBrandPrimary} />
+          ) : (
+            <Text style={styles.primaryBtnText}>حفظ</Text>
           )}
         </Pressable>
       </Sheet>

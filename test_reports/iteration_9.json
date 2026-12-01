@@ -1,0 +1,33 @@
+{
+  "summary": "I tested the frontend at 390x844 (Playwright on the public URL) and checked the native bundles with curl. WELCOME: welcome-screen covers the full screen (390x844) on bg #0B1330. welcome-logo loads the public JPEG (naturalWidth 1284, complete, drawn at 358x358) and the shield/lock/ENGINEER MUSTAFA image is visible. welcome-text says 'WELCOME' in rgb(0,207,255) = #00CFFF. After about 3.3 s it is gone and the login screen works. Taps are blocked while it is showing, which is expected. NAME: the login title is 'BOXES', app.json name is 'BOXES', the old 'إدارة الصناديق' is gone, and 'MUSTAFA' is not in any UI text. CALC: as technician (BOX11 -> back) the toolbar shows only home-calc-button 'احسب' (96x44). In Manager Mode (9999) it shows calc + search + history + manage. /calc has the header 'حساب المجموع', the label 'الصق القائمة', calc-input, calc-button and calc-clear-button. The test list gives 'المجموع = 365' with 'من 4 سطر فيه رقم'. 'هوك ١٢' gives 12. Edge cases: CRLF 12, tab 9, Persian ۳۳ gives 33, 1.5 gives 0, -4 gives 0, 007 gives 7, empty gives 0. These match the Python script. Editing the text hides the result, and clear empties the input and hides the result. Back returns to /home and Manager Mode stays on. REGRESSION: the box grid shows 9 cards with the user's data (BOX54 397 etc.). As technician, + on BOX54 opens the box code popup and the quantity does not change (popup closed without a code). The Android and iOS hermes bundles both return 200 JS (about 9.6 MB). ISSUES: (1) In Manager Mode the 4 toolbar buttons don't fit at 390 px and the manage button is cut off on the left. (2) Opening /calc directly (reload or deep link) and tapping back shows the error toast 'The action GO_BACK was not handled' and the user is stuck on /calc. (3) Small issues: the placeholder bidi order is jumbled on web, and there is a visible square edge between the logo JPEG and the welcome background. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home toolbar (Manager Mode)", "issue": "The toolbar is a plain row-reverse View with no wrap or scroll. With 4 buttons the total width is 96+81+98+92+3*8 = 391 px, but only 358 px is available at 390 width. home-manage-button is drawn at x=-17, so its label 'الإدارة' is cut off by the screen edge. It is worse at 375 or smaller widths. The calc button added this iteration caused it. Reference: /app/frontend/app/home.tsx:39 and :240", "testID": "home-manage-button", "priority": "MEDIUM"},
+      {"component": "Calc back button", "issue": "When /calc is opened directly (page reload, deep link or web refresh), onBack={() => router.back()} has no history. A red toast shows 'The action GO_BACK was not handled by any navigator' and the user can't leave the screen. box/[id].tsx already uses canGoBack() ? back() : replace('/home'). search.tsx, history.tsx and manage.tsx have the same old problem. Reference: /app/frontend/app/calc.tsx:92", "testID": "header-back-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Welcome", "issues": ["The welcome background #0B1330 does not exactly match the background of the logo JPEG. A faint square edge or line shows around and under the picture at 358x358.", "The logo comes from a remote URL. On a phone that is offline or slow, the image can be blank for the 3 s. Consider bundling the image in assets/ with require() so it shows right away."]},
+      {"screen": "Calc", "issues": ["On web the multi-line placeholder 'مثال:\\nشريطي 8M 2' shows as '2 Mشريطي 8' (mixed RTL/LTR ordering). Typed text looks correct. Consider writingDirection: 'rtl' on the input."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_9.json"],
+  "action_items": [
+    "home.tsx toolbar: make it fit 4 buttons at 360-390 px. Options: flexWrap: 'wrap', a horizontal ScrollView, smaller button padding, or icon-only buttons in Manager Mode.",
+    "calc.tsx (and search/history/manage): change onBack to router.canGoBack() ? router.back() : router.replace('/home').",
+    "Optional: bundle the logo locally and match LOGO_BG to the exact JPEG background colour. Add writingDirection 'rtl' to calc-input."
+  ],
+  "critical_code_review_comments": [
+    "calc.tsx exports sumList from a route file. This works, but it is cleaner to move it to src/ (for example src/sum-list.ts) so Fast Refresh and the route-file rules stay simple.",
+    "The welcome overlay is mounted above the Stack and blocks taps for about 3.3 s on every cold start. That is the intended behaviour."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "92% (all requested checks pass; 2 medium UI issues: toolbar overflow and back on deep-linked /calc)"},
+  "seed_data_creation": "None. No boxes or quantities were changed. The box code popup was closed without a code. Manager Mode was entered with 9999 and the master code was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wait for welcome-screen to APPEAR and then to DETACH before tapping. It mounts only after the fonts load, so waiting for detach straight after page load returns early and the taps get swallowed. Wait about 1 s after master-mode-input appears before tapping submit, because the sheet slides in. The user's real data includes BOX54 with 397 items. Don't change it.",
+  "rca_of_issue": "Toolbar overflow: home.tsx styles.toolbar is { flexDirection: 'row-reverse', gap: 8 } with no wrap, and the new calc ToolBtn pushes the total width past the screen. GO_BACK: router.back() with an empty stack on a direct /calc load."
+}

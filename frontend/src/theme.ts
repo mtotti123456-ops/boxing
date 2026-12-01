@@ -83,6 +83,9 @@ const light = {
   overlay: "rgba(4, 10, 22, 0.72)",
   successText: "#34D399",
   errorText: "#F87171",
+  // Bright cyan from the owner's desktop tool ("WELCOME" text).
+  accent: "#00CFFF",
+  onAccent: "#0A1A3A",
 };
 
 export type ThemeColors = typeof light;

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
 
 import { Icon } from "@/src/components/icon";
 import { makeStyles, rtlText, useTheme } from "@/src/theme";
@@ -45,14 +46,18 @@ export function AppHeader({
   onBack?: () => void;
   right?: ReactNode;
 }) {
+  // Screens opened directly (reload / link) have no history: go home instead.
+  const handleBack = onBack
+    ? () => (router.canGoBack() ? onBack() : router.replace("/home"))
+    : undefined;
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   return (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       <View style={styles.headerRow}>
-        {onBack ? (
-          <Pressable testID="header-back-button" accessibilityLabel="رجوع" style={styles.iconBtn} onPress={onBack}>
+        {handleBack ? (
+          <Pressable testID="header-back-button" accessibilityLabel="رجوع" style={styles.iconBtn} onPress={handleBack}>
             <Icon name="arrow-forward" size={22} color={colors.onSurface} />
           </Pressable>
         ) : null}

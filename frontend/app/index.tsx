@@ -144,7 +144,7 @@ export default function Login() {
           <View style={styles.logo}>
             <Icon name="cube" size={42} color={colors.onBrandPrimary} />
           </View>
-          <Text style={styles.title}>إدارة الصناديق</Text>
+          <Text style={styles.title}>BOXES</Text>
           <Text style={styles.subtitle}>متابعة مواد صناديق الشبكة</Text>
         </View>
 

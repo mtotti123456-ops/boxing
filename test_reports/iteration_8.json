@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend test at 390x844 of the one-step Manager login, the optional master code change and the touch error fix. All requested flows passed. ONE-STEP LOGIN: enter-manager-button opens a sheet with exactly 1 input (master-mode-input), with no current or new code field. 1111 shows master-mode-error 'الرمز خطأ' and no badge. 9999 closes the sheet right away and shows the 'وضع المدير' badge, the toolbar (search, history, manage), change-master-code-button and exit-manager-button. SESSION: the badge stays after visiting BOX54, Manage and History and coming back. In BOX54, + then - (2→3→2) needs no code popup, and the material-edit-1 sheet opens without asking for a code. MANAGE: there is no master-code-button, master-current-input or master-new-input, and no 'الرمز الحالي' or 'رمز المدير' text. OPTIONAL CHANGE: the button is hidden outside Manager Mode. Its sheet has only new-master-code-input. '12' shows change-master-error. Changing to 8888 shows the toast and stays in Manager Mode. After exit, 9999 fails and 8888 works. Changing back to 9999 works, and 9999 then logs in. The API confirms 9999 returns 200 and 8888 returns 403. EXIT: the badge and toolbar go away, and BOX12 + opens the box-code popup (box-code-input). TOUCH: fast wheel and drag scrolling on the technician list, grid and box detail, opening and closing sheets 3 times (backdrop and close button), and 5 fast + taps produced no 'Cannot find single active touch' message, no red overlay and no page errors. touch-error-filter is imported on line 1 of _layout.tsx. NATIVE BUNDLE: android 200 (9.6MB) and ios 200 (9.5MB), with touch-error-filter included. DATA: 9 boxes, master code 9999, no test boxes created, all quantities restored to their values at the start of this run. The totals already differed from the expected list before testing began (see context).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BOX detail fast + taps", "issue": "5 fast taps on material-inc-2 added only 4 (3→7). The buttons are disabled while qtyMut is pending (busy={qtyMut.isPending}), so taps during a request are dropped. No data corruption, but a quick tapper may lose a count. Reference: /app/frontend/app/box/[id].tsx:228", "testID": "material-inc-2", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (Manager Mode)", "issues": ["change-master-code-button is 92x22px (hitSlop 8 gives about 108x38). That is below the 44pt minimum touch target. The request asked for a small button, so this is a choice for the main agent."]},
+      {"screen": "Web only", "issues": ["Mouse drag scrolling on web highlights text in material rows (text selection). Cosmetic only, does not happen on native."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/check_data_intact.py"],
+  "action_items": [
+    "Optional: queue or allow fast repeated +/- taps instead of dropping taps while the mutation is pending (box/[id].tsx busy prop)",
+    "Optional: raise change-master-code-button hitSlop so the touch area is at least 44pt",
+    "Confirm the current data is the user's real data: totals differ from the expected list given in the review (see context_for_next_testing_agent)"
+  ],
+  "critical_code_review_comments": [
+    "home.tsx changeMut sends the in-memory masterCode as 'current'. Correct for the one-step flow.",
+    "new-master-code-input has no secureTextEntry, so the new code is shown in plain text while typing. Acceptable for the setter, just noting it.",
+    "touch-error-filter.ts patches console.error and console.warn globally and filters only 3 touch messages; LogBox.ignoreAllLogs(true) is also set in _layout.tsx. Fine."
+  ],
+  "updated_files": ["/app/backend/tests/check_data_intact.py (new, read-only data and master-code check)"],
+  "success_rate": {"backend": "N/A (frontend only; API checks of master code and data passed)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None. No boxes created. Quantity edits during testing were restored (BOX54 idx1 2→3→2, idx2 3→7→3). BOX12 code popup was opened but no code was submitted. Master code changed 9999→8888→9999 and ends at 9999.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "DATA DIFFERS FROM THE REVIEW REQUEST, AND NOT BECAUSE OF THIS TEST: at the start of this run (before any action) the totals were BOX4 22, BOX11 31, BOX12 146, BOX13 0, BOX14 15, BOX25 18, BOX29 360, BOX30 31, and box 'XOX54' is now named 'BOX54' (total 396, testID box-card-box54 / login-box-box54). History shows manager edits on BOX13/BOX14 at 12:24–12:25, before this run started. This is probably real user data, so it was NOT reverted. The totals at the end equal the start totals. Sheets slide up: wait about 1.2s after opening before tapping the submit button, or the click fails with 'outside of viewport'. The technician flow is role-technician-btn → login-box-box11 → header-back-button → home."
+}
